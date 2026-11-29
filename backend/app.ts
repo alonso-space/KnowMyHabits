@@ -1,0 +1,55 @@
+import { settings } from "./src/env.ts";
+import express from "express";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
+import pool from "./src/database/pool.ts";
+import { errorHandler } from "./src/middlewares/errorHandler.ts";
+import authRouter from "./src/routes/authRouter.ts";
+import workoutsRouter from "./src/routes/workoutsRouter.ts";
+import { SESSION_COOKIE, cookieOptions } from "./src/utils/session.ts";
+import { initializeDatabase } from "./bootstrap.ts";
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+const app = express();
+const PgSession = connectPgSimple(session);
+
+// Caddy is the only public entry point and forwards the original protocol.
+app.set("trust proxy", 1);
+
+app.disable("x-powered-by");
+app.use(express.json({ limit: "10kb" }));
+app.use(
+  session({
+    name: SESSION_COOKIE,
+    secret: settings.sessionSecret,
+    store: new PgSession({ pool, tableName: "session", createTableIfMissing: true }),
+    resave: false,
+    saveUninitialized: false,
+    cookie: { ...cookieOptions, maxAge: WEEK },
+  }),
+);
+
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.use("/auth", authRouter);
+app.use("/workouts", workoutsRouter);
+app.use(errorHandler);
+
+async function startServer(): Promise<void> {
+  try {
+    await initializeDatabase();
+    app.listen(settings.appPort, () => {
+      console.log(`KnowMyHabits API listening on port ${settings.appPort}`);
+    });
+  } catch (error) {
+    console.error("No se pudo iniciar KnowMyHabits:", error instanceof Error ? error.message : error);
+    await pool.end();
+    process.exitCode = 1;
+  }
+}
+
+
+await startServer();
