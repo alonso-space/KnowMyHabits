@@ -28,7 +28,7 @@ async function login(req: Request, res: Response): Promise<void> {
     throw new HttpError(401, "Usuario o contraseña incorrectos.");
   // Id de sesión nuevo al entrar: evita que un id anterior (fijado por otro) siga siendo válido
   await regenerateSession(req);
-  (req as Request & { session: { id_user: number } }).session.id_user = id_user;
+  req.session.id_user = id_user;
   res.json({ id_user });
 }
 

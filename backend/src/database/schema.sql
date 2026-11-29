@@ -32,9 +32,12 @@ CREATE TABLE IF NOT EXISTS workouts (
     duration_minutes SMALLINT NOT NULL CHECK (duration_minutes BETWEEN 1 AND 1440),
     notes VARCHAR(200) NOT NULL DEFAULT '',
     intensity SMALLINT NOT NULL CHECK (intensity BETWEEN 1 AND 5),
-    UNIQUE (user_id, workout_date),
 
     FOREIGN KEY (user_id)
         REFERENCES users(id_user)
         ON DELETE CASCADE
 );
+
+-- Migración: las bases creadas antes limitaban a un entrenamiento por día
+ALTER TABLE workouts DROP CONSTRAINT IF EXISTS workouts_user_id_workout_date_key;
+CREATE INDEX IF NOT EXISTS workouts_user_date_idx ON workouts (user_id, workout_date DESC);

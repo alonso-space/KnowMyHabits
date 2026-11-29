@@ -8,7 +8,6 @@ import { resolve } from "node:path";
 
 const schemaFile = new URL("./src/database/schema.sql", import.meta.url);
 
-
 export async function initializeDatabase(): Promise<void> {
   await pool.query(readFileSync(schemaFile, "utf8"));
   console.log("✓ Estructura de la base de datos lista.");
@@ -42,7 +41,6 @@ export async function initializeDatabase(): Promise<void> {
     client.release();
   }
 }
-
 
 if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
   try {
