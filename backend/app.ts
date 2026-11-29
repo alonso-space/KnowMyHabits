@@ -14,7 +14,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 const app = express();
 const PgSession = connectPgSimple(session);
 
-// Caddy is the only public entry point and forwards the original protocol.
+// Caddy es la única entrada pública y reenvía el protocolo original.
 app.set("trust proxy", 1);
 
 app.disable("x-powered-by");
@@ -50,6 +50,5 @@ async function startServer(): Promise<void> {
     process.exitCode = 1;
   }
 }
-
 
 await startServer();
