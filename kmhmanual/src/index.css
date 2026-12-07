@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f5f8f8;
+  --surface: #ffffff;
+  --code: #e8f0ef;
+  --ink: #142021;
+  --muted: #4b5f60;
+  --line: #d3dedd;
+  --accent: #1a6b6b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e1819;
+    --surface: #142425;
+    --code: #1b3132;
+    --ink: #e6f0ef;
+    --muted: #9db4b3;
+    --line: #27403f;
+    --accent: #4fc0c0;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-code: var(--code);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-teal: #208080;
+  --color-signal: #ff0000;
+}
+
+html {
+  color-scheme: light dark;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+/* Único guiño espacial: una cuadrícula de puntos y una órbita tenue detrás del título (solo en pantallas anchas, para no tapar el texto) */
+.orbit {
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@media (min-width: 64rem) {
+  .orbit::before,
+  .orbit::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .orbit::before {
+    right: -4rem;
+    top: -5rem;
+    width: 18rem;
+    height: 18rem;
+    border: 2px dashed #208080;
+    border-radius: 50%;
+    opacity: 0.3;
+  }
+
+  .orbit::after {
+    right: 13.1rem;
+    top: 6.6rem;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: #ff0000;
+  }
+}
