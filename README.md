@@ -1,6 +1,8 @@
 # KnowMyHabits
 
-Personal workout and habit tracker. Current MVP includes user authentication and workout CRUD.
+Personal habit tracker: log workouts and sleep (with averages and charts) and keep daily streaks. Users sign in with a username and password, and every account only sees its own data.
+
+The day-to-day commands (Docker, backups, restore, deployment) are collected in the manual in `kmhmanual/`, published at https://alonso-space.github.io/KnowMyHabits/.
 
 ## Run with Docker Compose
 
@@ -14,7 +16,7 @@ Personal workout and habit tracker. Current MVP includes user authentication and
    ```bash
    docker compose up -d --build
    ```
-3. Open `https://localhost`.
+3. Open `https://localhost` (add `:HTTPS_PORT` if you set one in `.env`).
 
 Caddy provides HTTPS automatically. On local `localhost`, the certificate is issued by Caddy's local CA and may need the CA root installed/trusted in your browser/OS. For public deployment, set `DOMAIN` to your real domain, point its DNS A/AAAA records to the host, and make ports 80 and 443 reachable from the Internet before starting Caddy. Caddy will request and renew publicly trusted certificates automatically.
 
@@ -30,9 +32,35 @@ docker compose down
 
 The API initializes the PostgreSQL schema and creates the initial owner only when no users exist. It does not overwrite existing accounts. Sessions are stored in PostgreSQL, not process memory.
 
+## Deploy on a LAN
+
+To reach the app from other devices on your local network (phone, another PC):
+
+1. Give the host a fixed IP by reserving it in your router (DHCP reservation). You can check the current one with `hostname -I`.
+2. In `.env`, set `DOMAIN` to that IP, e.g. `DOMAIN=192.168.1.50`. Keep `COOKIE_SECURE=true`: the session cookie only travels over HTTPS. If ports 80 and 443 are busy, set `HTTP_PORT` and `HTTPS_PORT` and always open the `https://` URL with its port, because the automatic HTTP to HTTPS redirect points to the default HTTPS port.
+3. Start the stack with `docker compose up -d --build`.
+4. From any device on the same network, open `https://192.168.1.50` (add `:HTTPS_PORT` if you set one).
+
+For a private IP, Caddy signs the certificate with its own local CA, so the browser shows a warning the first time. You can accept it, or remove it for good by installing Caddy's root certificate on each device:
+
+```bash
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+```
+
+Share only `caddy-root.crt`. The CA's private key stays in the `caddy_data` volume and must never leave it.
+
+Notes:
+
+- If the page does not load from another device, check that the router has no "client isolation" or guest network enabled.
+- The host must not suspend, or the app goes offline.
+- Set `GUEST_REGISTER=false` once your accounts exist, otherwise anyone on the network can register.
+- Do not add `tls internal` to the `Caddyfile`: it would force the local CA and break public deployment. To go public later, only change `DOMAIN` as described above.
+
 ## Development without Docker
 
-Run PostgreSQL separately, configure `.env`, then in `backend/` install dependencies and run `npm run dev`. In another terminal, in `frontend/`, run `npm install` and `npm run dev`. Vite proxies API paths to `localhost:3000`.
+Run PostgreSQL separately and configure `.env`. `.env.example` is set up for Docker (`DB_HOST=db`); without Docker use `DB_HOST=localhost`. Then in `backend/` install dependencies and run `npm run dev` (the API creates the schema and the owner on startup). In another terminal, in `frontend/`, run `npm install` and `npm run dev`. Vite proxies API paths to `localhost:3000`.
+
+Backend checks, from `backend/`: `npx tsc` for types and `npm test` for the tests.
 
 ## API
 
