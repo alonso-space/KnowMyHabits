@@ -56,4 +56,32 @@ async function deleteWorkout(id_workout: number, id_user: number): Promise<boole
   return (result.rowCount ?? 0) > 0;
 }
 
-export default { createWorkout, listWorkouts, getWorkout, updateWorkout, deleteWorkout };
+export type WorkoutStats = {
+  sessions: number;
+  active_days: number;
+  total_minutes: number;
+  avg_minutes_per_session: number | null;
+  avg_intensity: number | null;
+  days: { workout_date: string; total_minutes: number; avg_intensity: number }[];
+};
+
+async function getWorkoutStats(id_user: number, from: string): Promise<WorkoutStats> {
+  const summary = await pool.query<Omit<WorkoutStats, "days">>(
+    `SELECT count(*)::int AS sessions,
+            count(DISTINCT workout_date)::int AS active_days,
+            coalesce(sum(duration_minutes), 0)::int AS total_minutes,
+            round(avg(duration_minutes))::int AS avg_minutes_per_session,
+            round(avg(intensity), 1)::float8 AS avg_intensity
+     FROM workouts WHERE user_id = $1 AND workout_date >= $2`,
+    [id_user, from],
+  );
+  const days = await pool.query<WorkoutStats["days"][number]>(
+    `SELECT workout_date, sum(duration_minutes)::int AS total_minutes, round(avg(intensity), 1)::float8 AS avg_intensity
+     FROM workouts WHERE user_id = $1 AND workout_date >= $2
+     GROUP BY workout_date ORDER BY workout_date`,
+    [id_user, from],
+  );
+  return { ...summary.rows[0], days: days.rows };
+}
+
+export default { createWorkout, listWorkouts, getWorkout, updateWorkout, deleteWorkout, getWorkoutStats };

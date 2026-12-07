@@ -8,6 +8,8 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:3000',
       '/workouts': 'http://localhost:3000',
+      '/sleep': 'http://localhost:3000',
+      '/streaks': 'http://localhost:3000',
       '/health': 'http://localhost:3000',
     },
   },
