@@ -57,6 +57,7 @@ Guía para agentes de IA que trabajen en este repositorio.
 - Identificadores en inglés; comentarios y mensajes para el usuario en español.
 - Sin líneas en blanco dentro de un bloque de código; solo entre bloques.
 - Comillas dobles, punto y coma y 2 espacios, como en `app.ts`.
+- Imágenes vectoriales: usar archivos `.svg` (en `frontend/src/assets/` o `frontend/public/`), nunca vectores escritos a mano dentro del código (`<svg>` o `<path>` incrustados).
 - Funciones pequeñas con un solo propósito, nombres que digan qué hacen y retornos tempranos en vez de `if` anidados.
 
 ## Dependencias
@@ -81,3 +82,8 @@ Una tarea no está terminada hasta que `npx tsc` pasa y el servidor arranca sin 
 - Si no se está seguro de cómo funciona algo, leer el código o preguntar; no inventar.
 - No tocar `LICENSE` sin que se pida expresamente.
 - Mantener `README.md` al día cuando cambie el comportamiento visible o la configuración.
+
+## Identidad
+- **Colores por defecto (fábrica y fallback):** `#ff0000` y `#208080`, pensados para que el usuario pueda personalizar casi todos los colores importantes de la página.
+- **Tema estético:** Analítica y estadística, con un guiño espacial sutil.
+- **Estilo visual:** Limpio, legible y centrado en los datos, evitando decoración excesiva y respetando la personalización activa del usuario.

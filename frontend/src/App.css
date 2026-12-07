@@ -1,11 +1,35 @@
 @import "tailwindcss";
 
-.panel { @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm; }
-button { @apply rounded-md px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60; }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { @apply outline-2 outline-offset-2 outline-blue-500; }
-.btn-primary { @apply bg-slate-900 text-white hover:bg-slate-700; }
-.btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
-.btn-danger { @apply border border-red-200 bg-white text-red-700 hover:bg-red-50; }
-.field-label { @apply flex flex-col gap-1 text-sm font-medium text-slate-700; }
-.field-label input, .field-label select, .field-label textarea { @apply rounded-md border border-slate-300 bg-white px-3 py-2 font-normal text-slate-900; }
-.error { @apply rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700; }
+/* Cuatro colores personalizables (lib/appearance.ts): chart, accent, page y surface. Los textos y las líneas se derivan de ellos */
+@theme {
+  --color-chart: #208080;
+  --color-accent: #ff0000;
+  --color-page: light-dark(#f1f5f9, #0b1215);
+  --color-surface: light-dark(#ffffff, #121b20);
+  --color-ink: light-dark(#0f172a, #e6edf0);
+  --color-page-ink: light-dark(#0f172a, #e6edf0);
+  --color-muted: color-mix(in oklab, var(--color-ink) 62%, var(--color-surface));
+  --color-line: color-mix(in oklab, var(--color-ink) 14%, var(--color-surface));
+  --color-danger: light-dark(#dc2626, #f87171);
+}
+/* light-dark() elige según color-scheme: sin data-theme sigue al sistema */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ink es el texto sobre contenedores (surface) y page-ink el texto directo sobre el fondo (page) */
+body { @apply bg-page text-page-ink; }
+.panel { @apply rounded-lg border border-line bg-surface p-4 text-ink shadow-sm; }
+/* En @layer base para que las utilidades de Tailwind (rounded-none, p-3...) puedan sobrescribirlos */
+@layer base {
+  button { @apply min-h-10 rounded-md px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+  input, select, textarea { @apply min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-base font-normal text-ink; }
+}
+.btn-primary { @apply bg-ink text-surface hover:opacity-90; }
+.btn-secondary { @apply border border-line bg-surface text-ink hover:bg-page; }
+.btn-danger { @apply border border-danger/40 bg-surface text-danger hover:bg-danger/10; }
+.nav-tab { @apply flex items-center justify-center gap-2 text-muted hover:text-ink; }
+.page-title { @apply border-l-4 border-accent pl-3 text-xl font-semibold text-page-ink; }
+.field-label { @apply flex flex-col gap-1 text-sm font-medium; }
+.error { @apply rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger; }

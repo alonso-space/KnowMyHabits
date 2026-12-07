@@ -42,6 +42,13 @@ Run PostgreSQL separately, configure `.env`, then in `backend/` install dependen
 - `POST /auth/logout`
 - `GET /workouts`
 - `POST /workouts`
+- `GET /workouts/stats?from=AAAA-MM-DD`
 - `GET`, `PUT`, `DELETE /workouts/:id_workout`
+- `GET /sleep`, `POST /sleep` (una noche por fecha: repetir la fecha la corrige)
+- `GET /sleep/stats?from=AAAA-MM-DD`
+- `DELETE /sleep/:id_sleep_log`
+- `GET /streaks?today=AAAA-MM-DD`, `POST /streaks`
+- `POST /streaks/:id_streak/light`, `POST /streaks/:id_streak/extinguish` (cuerpo `{ "today": "AAAA-MM-DD" }`)
+- `PUT /streaks/:id_streak` (nombre, descripción, meta y color; incluye `today`), `DELETE /streaks/:id_streak`
 
-Workouts are scoped to the authenticated user.
+Workouts and sleep logs are scoped to the authenticated user.
