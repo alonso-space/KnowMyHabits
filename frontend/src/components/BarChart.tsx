@@ -11,14 +11,19 @@ type BarChartProps = {
   formatValue: (value: number) => string
   average?: number | null
   averageLabel?: string
+  target?: number | null
+  targetLabel?: string
 }
 
-function BarChart({ title, data, color, formatValue, average = null, averageLabel = 'Promedio' }: BarChartProps) {
+function BarChart({ title, data, color, formatValue, average = null, averageLabel = 'Promedio', target = null, targetLabel = 'Meta' }: BarChartProps) {
   return (
     <section className="panel">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="text-lg font-semibold">{title}</h2>
-        {average !== null && <p className="text-xs text-muted">- - {averageLabel}: {formatValue(average)}</p>}
+        <p className="text-xs text-muted">
+          {average !== null && <span>- - {averageLabel}: {formatValue(average)}</span>}
+          {target !== null && <span className="ml-3" style={{ color: chartColors.accent }}>— {targetLabel}: {formatValue(target)}</span>}
+        </p>
       </div>
       <ResponsiveContainer width="100%" height={220}>
         <ChartBase data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
@@ -32,6 +37,7 @@ function BarChart({ title, data, color, formatValue, average = null, averageLabe
             separator=": "
           />
           {average !== null && <ReferenceLine y={average} stroke={chartColors.muted} strokeDasharray="4 4" />}
+          {target !== null && <ReferenceLine y={target} stroke={chartColors.accent} />}
           <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false} />
         </ChartBase>
       </ResponsiveContainer>

@@ -2,6 +2,7 @@
 export const chartColors = {
   chart: 'var(--color-chart)',
   muted: 'var(--color-muted)',
+  accent: 'var(--color-accent)',
   line: 'var(--color-line)',
 }
 

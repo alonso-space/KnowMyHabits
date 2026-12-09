@@ -13,7 +13,7 @@
         -Server
     }
 
-    @api path /auth/* /workouts/* /workouts /sleep/* /sleep /streaks/* /streaks /health
+    @api path /auth/* /workouts/* /workouts /sleep/* /sleep /streaks/* /streaks /foods/* /foods /meals/* /meals /body/* /body /presets/* /presets /health
     handle @api {
         reverse_proxy api:3000
     }

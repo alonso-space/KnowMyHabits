@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { api } from './api'
 import moonIcon from './assets/icons/moon.svg'
 import dumbbellIcon from './assets/icons/dumbbell.svg'
+import utensilsIcon from './assets/icons/utensils.svg'
+import rulerIcon from './assets/icons/ruler.svg'
 import flameIcon from './assets/icons/flame.svg'
 import settingsIcon from './assets/icons/settings.svg'
 import NavTabs from './components/NavTabs'
@@ -11,12 +13,16 @@ import './App.css'
 // Las páginas se cargan al abrirlas: así los gráficos (Recharts) no pesan en la pantalla de login
 const SleepPage = lazy(() => import('./pages/SleepPage'))
 const WorkoutsPage = lazy(() => import('./pages/WorkoutsPage'))
+const MealsPage = lazy(() => import('./pages/MealsPage'))
+const BodyPage = lazy(() => import('./pages/BodyPage'))
 const StreaksPage = lazy(() => import('./pages/StreaksPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 
 const TABS = [
   { id: 'sleep', label: 'Sueño', icon: moonIcon },
   { id: 'workouts', label: 'Entrenamientos', icon: dumbbellIcon },
+  { id: 'meals', label: 'Comidas', icon: utensilsIcon },
+  { id: 'body', label: 'Cuerpo', icon: rulerIcon },
   { id: 'streaks', label: 'Rachas', icon: flameIcon },
   { id: 'settings', label: 'Ajustes', icon: settingsIcon },
 ] as const
@@ -88,6 +94,8 @@ function App() {
         <Suspense fallback={<p className="text-sm text-page-ink/60">Cargando…</p>}>
           {tab === 'sleep' && <SleepPage />}
           {tab === 'workouts' && <WorkoutsPage />}
+          {tab === 'meals' && <MealsPage />}
+          {tab === 'body' && <BodyPage />}
           {tab === 'streaks' && <StreaksPage />}
           {tab === 'settings' && <SettingsPage />}
         </Suspense>

@@ -8,6 +8,10 @@ import authRouter from "./src/routes/authRouter.ts";
 import workoutsRouter from "./src/routes/workoutsRouter.ts";
 import sleepLogsRouter from "./src/routes/sleepLogsRouter.ts";
 import streaksRouter from "./src/routes/streaksRouter.ts";
+import foodsRouter from "./src/routes/foodsRouter.ts";
+import mealsRouter from "./src/routes/mealsRouter.ts";
+import bodyRouter from "./src/routes/bodyRouter.ts";
+import presetsRouter from "./src/routes/presetsRouter.ts";
 import { SESSION_COOKIE, cookieOptions } from "./src/utils/session.ts";
 import { initializeDatabase } from "./bootstrap.ts";
 
@@ -40,6 +44,10 @@ app.use("/auth", authRouter);
 app.use("/workouts", workoutsRouter);
 app.use("/sleep", sleepLogsRouter);
 app.use("/streaks", streaksRouter);
+app.use("/foods", foodsRouter);
+app.use("/meals", mealsRouter);
+app.use("/body", bodyRouter);
+app.use("/presets", presetsRouter);
 app.use(errorHandler);
 
 async function startServer(): Promise<void> {
