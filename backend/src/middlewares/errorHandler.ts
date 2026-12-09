@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { HttpError } from "../utils/httpError.ts";
 
-// express.json lanza errores 4xx propios (JSON mal formado, cuerpo muy grande)
+// express.json y express.raw lanzan errores 4xx propios (JSON mal formado, cuerpo muy grande)
 function getClientStatus(error: unknown): number | null {
   if (typeof error !== "object" || error === null || !("status" in error)) return null;
   const { status } = error;
@@ -16,7 +16,7 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
   }
   const status = getClientStatus(error);
   if (status !== null) {
-    res.status(status).json({ error: "Solicitud inválida." });
+    res.status(status).json({ error: status === 413 ? "El contenido es demasiado grande." : "Solicitud inválida." });
     return;
   }
   console.error(error);

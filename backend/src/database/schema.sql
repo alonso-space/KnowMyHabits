@@ -81,3 +81,152 @@ CREATE TABLE IF NOT EXISTS streak_checkins (
         REFERENCES streaks(id_streak)
         ON DELETE CASCADE
 );
+
+-- Valores por porción, como en la etiqueta nutricional chilena; sodio en mg y el resto en g
+CREATE TABLE IF NOT EXISTS foods (
+    id_food INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    name VARCHAR(100) NOT NULL CHECK (btrim(name) <> ''),
+    serving_size NUMERIC(6,1) NOT NULL CHECK (serving_size > 0),
+    serving_unit VARCHAR(2) NOT NULL CHECK (serving_unit IN ('g', 'ml')),
+    servings_per_pack NUMERIC(5,1) CHECK (servings_per_pack > 0),
+    calories INTEGER NOT NULL CHECK (calories BETWEEN 0 AND 5000),
+    protein_g NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (protein_g >= 0),
+    fat_g NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (fat_g >= 0),
+    saturated_fat_g NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (saturated_fat_g >= 0),
+    carbs_g NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (carbs_g >= 0),
+    sugars_g NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (sugars_g >= 0),
+    sodium_mg NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (sodium_mg >= 0),
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id_user)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS foods_user_name_idx ON foods (user_id, name);
+
+-- La foto va en la base (unos 100 KB, ya reducida por el frontend): entra en el mismo respaldo y se
+-- borra sola con el alimento. Tabla aparte para que listar alimentos no cargue los bytes
+CREATE TABLE IF NOT EXISTS food_images (
+    food_id INTEGER PRIMARY KEY,
+    content_type VARCHAR(10) NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    data BYTEA NOT NULL CHECK (octet_length(data) BETWEEN 1 AND 307200),
+
+    FOREIGN KEY (food_id)
+        REFERENCES foods(id_food)
+        ON DELETE CASCADE
+);
+
+-- Una comida (desayuno, almuerzo...) agrupa las entradas de alimento de un mismo momento
+CREATE TABLE IF NOT EXISTS meals (
+    id_meal INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    meal_date DATE NOT NULL,
+    name VARCHAR(60) NOT NULL CHECK (btrim(name) <> ''),
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id_user)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS meals_user_date_idx ON meals (user_id, meal_date DESC);
+
+-- calories y protein_g son el total de la entrada (porciones incluidas), copiado al registrar:
+-- así editar o borrar un alimento no cambia el historial. Sin food_id es un registro manual.
+-- user_id y meal_date repiten los de la comida para que las estadísticas no necesiten JOIN
+CREATE TABLE IF NOT EXISTS meal_entries (
+    id_meal_entry INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    meal_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    food_id INTEGER,
+    meal_date DATE NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    servings NUMERIC(5,2) NOT NULL DEFAULT 1 CHECK (servings > 0),
+    calories INTEGER NOT NULL CHECK (calories BETWEEN 0 AND 100000),
+    protein_g NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (protein_g >= 0),
+
+    FOREIGN KEY (meal_id)
+        REFERENCES meals(id_meal)
+        ON DELETE CASCADE,
+    FOREIGN KEY (user_id)
+        REFERENCES users(id_user)
+        ON DELETE CASCADE,
+    FOREIGN KEY (food_id)
+        REFERENCES foods(id_food)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS meal_entries_user_date_idx ON meal_entries (user_id, meal_date DESC);
+
+-- Migración: las entradas anteriores no tenían comida; se agrupan en una por usuario y día
+ALTER TABLE meal_entries ADD COLUMN IF NOT EXISTS meal_id INTEGER REFERENCES meals(id_meal) ON DELETE CASCADE;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM meal_entries WHERE meal_id IS NULL) THEN
+        INSERT INTO meals (user_id, meal_date, name)
+        SELECT DISTINCT user_id, meal_date, 'Registros anteriores' FROM meal_entries WHERE meal_id IS NULL;
+        UPDATE meal_entries e SET meal_id = m.id_meal
+        FROM meals m
+        WHERE e.meal_id IS NULL AND m.user_id = e.user_id AND m.meal_date = e.meal_date AND m.name = 'Registros anteriores';
+    END IF;
+END $$;
+
+ALTER TABLE meal_entries ALTER COLUMN meal_id SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS meal_entries_meal_idx ON meal_entries (meal_id);
+
+-- Datos para estimar la meta diaria de calorías; el usuario los edita, por eso una sola fila por usuario
+CREATE TABLE IF NOT EXISTS body_profiles (
+    user_id INTEGER PRIMARY KEY,
+    height_cm SMALLINT NOT NULL CHECK (height_cm BETWEEN 100 AND 250),
+    birth_date DATE NOT NULL CHECK (birth_date >= DATE '1900-01-01'),
+    sex VARCHAR(6) NOT NULL CHECK (sex IN ('male', 'female')),
+    activity_level VARCHAR(10) NOT NULL CHECK (activity_level IN ('sedentary', 'light', 'moderate', 'intense')),
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id_user)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS weight_logs (
+    id_weight_log INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    weigh_date DATE NOT NULL,
+    weight_kg NUMERIC(4,1) NOT NULL CHECK (weight_kg BETWEEN 20 AND 400),
+
+    UNIQUE (user_id, weigh_date),
+    FOREIGN KEY (user_id)
+        REFERENCES users(id_user)
+        ON DELETE CASCADE
+);
+
+-- Plantilla de comida: alimentos del catálogo con sus porciones, para registrarla en un día con un toque.
+-- Si se borra un alimento, desaparece también de los presets que lo usaban
+CREATE TABLE IF NOT EXISTS meal_presets (
+    id_meal_preset INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    name VARCHAR(60) NOT NULL CHECK (btrim(name) <> ''),
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id_user)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS meal_presets_user_name_idx ON meal_presets (user_id, name);
+
+CREATE TABLE IF NOT EXISTS meal_preset_items (
+    id_meal_preset_item INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    preset_id INTEGER NOT NULL,
+    food_id INTEGER NOT NULL,
+    servings NUMERIC(5,2) NOT NULL CHECK (servings > 0),
+
+    FOREIGN KEY (preset_id)
+        REFERENCES meal_presets(id_meal_preset)
+        ON DELETE CASCADE,
+    FOREIGN KEY (food_id)
+        REFERENCES foods(id_food)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS meal_preset_items_preset_idx ON meal_preset_items (preset_id);

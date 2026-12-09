@@ -1,4 +1,6 @@
 import { HttpError } from "./httpError.ts";
+import { ACTIVITY_FACTORS } from "./bodyMetrics.ts";
+import type { ActivityLevel, Sex } from "./bodyMetrics.ts";
 import { dayNumber } from "./streakStatus.ts";
 
 export const USERNAME_MAX_LENGTH = 100;
@@ -148,4 +150,193 @@ export function parseStreakInput(body: unknown): StreakInput {
     goal: parseText(goal, "goal", 100, false),
     flame_color: flame_color.toLowerCase(),
   };
+}
+
+export type FoodInput = {
+  name: string;
+  serving_size: number;
+  serving_unit: "g" | "ml";
+  servings_per_pack: number | null;
+  calories: number;
+  protein_g: number;
+  fat_g: number;
+  saturated_fat_g: number;
+  carbs_g: number;
+  sugars_g: number;
+  sodium_mg: number;
+};
+
+// Con food_id el servidor calcula calorías y proteína; sin él, el usuario las ingresa a mano
+export type MealItemInput =
+  | { food_id: number; servings: number }
+  | { name: string; calories: number; protein_g: number };
+
+export type MealInput = { meal_date: string; name: string; items: MealItemInput[] };
+
+export const MAX_MEAL_ITEMS = 30;
+
+// Un nutriente que no viene en el cuerpo vale 0
+function parseAmount(value: unknown, field: string, max: number): number {
+  if (value === undefined) return 0;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > max) {
+    throw new HttpError(400, `${field} debe ser un número entre 0 y ${max}.`);
+  }
+  return value;
+}
+
+export function parseFoodInput(body: unknown): FoodInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { name, serving_size, serving_unit, servings_per_pack = null, calories, protein_g, fat_g, saturated_fat_g, carbs_g, sugars_g, sodium_mg } =
+    body as Record<string, unknown>;
+  if (typeof serving_size !== "number" || !(serving_size > 0 && serving_size <= 10000)) {
+    throw new HttpError(400, "serving_size debe ser un número entre 0 y 10000.");
+  }
+  if (serving_unit !== "g" && serving_unit !== "ml") {
+    throw new HttpError(400, "serving_unit debe ser g o ml.");
+  }
+  if (servings_per_pack !== null && (typeof servings_per_pack !== "number" || !(servings_per_pack > 0 && servings_per_pack <= 1000))) {
+    throw new HttpError(400, "servings_per_pack debe ser nulo o un número entre 0 y 1000.");
+  }
+  if (!isIntegerInRange(calories, 0, 5000)) {
+    throw new HttpError(400, "calories debe ser un entero entre 0 y 5000.");
+  }
+  return {
+    name: parseText(name, "name", 100, true),
+    serving_size,
+    serving_unit,
+    servings_per_pack,
+    calories,
+    protein_g: parseAmount(protein_g, "protein_g", 1000),
+    fat_g: parseAmount(fat_g, "fat_g", 1000),
+    saturated_fat_g: parseAmount(saturated_fat_g, "saturated_fat_g", 1000),
+    carbs_g: parseAmount(carbs_g, "carbs_g", 1000),
+    sugars_g: parseAmount(sugars_g, "sugars_g", 1000),
+    sodium_mg: parseAmount(sodium_mg, "sodium_mg", 100000),
+  };
+}
+
+// Porciones de un alimento del catálogo; el servidor calcula calorías y proteína a partir de ellas
+function parseFoodServing(food_id: unknown, servings: unknown): { food_id: number; servings: number } {
+  if (!isIntegerInRange(food_id, 1, 999999999)) {
+    throw new HttpError(400, "food_id inválido.");
+  }
+  // La columna guarda 2 decimales; redondear aquí hace que lo validado sea lo guardado
+  const rounded = typeof servings === "number" ? Math.round(servings * 100) / 100 : NaN;
+  if (!(rounded >= 0.01 && rounded <= 100)) {
+    throw new HttpError(400, "servings debe ser un número entre 0.01 y 100.");
+  }
+  return { food_id, servings: rounded };
+}
+
+function parseMealItem(item: unknown): MealItemInput {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    throw new HttpError(400, "Cada alimento de items debe ser un objeto JSON.");
+  }
+  const { food_id, servings, name, calories, protein_g } = item as Record<string, unknown>;
+  if (food_id !== undefined) return parseFoodServing(food_id, servings);
+  if (!isIntegerInRange(calories, 0, 20000)) {
+    throw new HttpError(400, "calories debe ser un entero entre 0 y 20000.");
+  }
+  return { name: parseText(name, "name", 100, true), calories, protein_g: parseAmount(protein_g, "protein_g", 1000) };
+}
+
+export function parseMealInput(body: unknown): MealInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { meal_date, name, items } = body as Record<string, unknown>;
+  if (!isValidDate(meal_date)) {
+    throw new HttpError(400, "meal_date inválida: usa el formato AAAA-MM-DD.");
+  }
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_MEAL_ITEMS) {
+    throw new HttpError(400, `items debe ser una lista de 1 a ${MAX_MEAL_ITEMS} alimentos.`);
+  }
+  return { meal_date, name: parseText(name, "name", 60, true), items: items.map(parseMealItem) };
+}
+
+// Día a consultar, enviado en ?date=AAAA-MM-DD
+export function parseDayQuery(value: unknown): string {
+  if (!isValidDate(value)) {
+    throw new HttpError(400, "date inválida: usa el formato AAAA-MM-DD.");
+  }
+  return value;
+}
+
+export type BodyProfileInput = { height_cm: number; birth_date: string; sex: Sex; activity_level: ActivityLevel };
+
+export type WeightLogInput = { weigh_date: string; weight_kg: number };
+
+// El servidor no conoce el día local del usuario: se acepta hasta un día adelante por la zona horaria
+function isNotFuture(date: string): boolean {
+  return dayNumber(date) <= dayNumber(new Date().toISOString().slice(0, 10)) + 1;
+}
+
+export function parseBodyProfileInput(body: unknown): BodyProfileInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { height_cm, birth_date, sex, activity_level } = body as Record<string, unknown>;
+  if (!isIntegerInRange(height_cm, 100, 250)) {
+    throw new HttpError(400, "height_cm debe ser un entero entre 100 y 250.");
+  }
+  if (!isValidDate(birth_date) || !isNotFuture(birth_date)) {
+    throw new HttpError(400, "birth_date inválida: usa el formato AAAA-MM-DD y una fecha que ya pasó.");
+  }
+  if (sex !== "male" && sex !== "female") {
+    throw new HttpError(400, "sex debe ser male o female.");
+  }
+  if (typeof activity_level !== "string" || !Object.hasOwn(ACTIVITY_FACTORS, activity_level)) {
+    throw new HttpError(400, "activity_level debe ser sedentary, light, moderate o intense.");
+  }
+  return { height_cm, birth_date, sex, activity_level: activity_level as ActivityLevel };
+}
+
+export function parseWeightLogInput(body: unknown): WeightLogInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { weigh_date, weight_kg } = body as Record<string, unknown>;
+  if (!isValidDate(weigh_date) || !isNotFuture(weigh_date)) {
+    throw new HttpError(400, "weigh_date inválida: usa el formato AAAA-MM-DD y una fecha que no sea futura.");
+  }
+  // La columna guarda 1 decimal; redondear aquí hace que lo validado sea lo guardado
+  const rounded = typeof weight_kg === "number" ? Math.round(weight_kg * 10) / 10 : NaN;
+  if (!(rounded >= 20 && rounded <= 400)) {
+    throw new HttpError(400, "weight_kg debe ser un número entre 20 y 400.");
+  }
+  return { weigh_date, weight_kg: rounded };
+}
+
+export type PresetInput = { name: string; items: { food_id: number; servings: number }[] };
+
+// Un preset solo lleva alimentos del catálogo: un ingreso manual no tiene un alimento al que volver
+export function parsePresetInput(body: unknown): PresetInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { name, items } = body as Record<string, unknown>;
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_MEAL_ITEMS) {
+    throw new HttpError(400, `items debe ser una lista de 1 a ${MAX_MEAL_ITEMS} alimentos.`);
+  }
+  const parsed = items.map((item) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new HttpError(400, "Cada alimento de items debe ser un objeto JSON.");
+    }
+    return parseFoodServing((item as Record<string, unknown>).food_id, (item as Record<string, unknown>).servings);
+  });
+  return { name: parseText(name, "name", 60, true), items: parsed };
+}
+
+// Día en que se registra el preset
+export function parsePresetApplyInput(body: unknown): string {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { meal_date } = body as Record<string, unknown>;
+  if (!isValidDate(meal_date)) {
+    throw new HttpError(400, "meal_date inválida: usa el formato AAAA-MM-DD.");
+  }
+  return meal_date;
 }

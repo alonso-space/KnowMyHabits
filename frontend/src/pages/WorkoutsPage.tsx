@@ -7,6 +7,7 @@ import RangeSelect from '../components/RangeSelect'
 import StatCard from '../components/StatCard'
 import { useStats } from '../hooks/useStats'
 import { daysAgo, lastDays, shortDay } from '../lib/dates'
+import { withoutLeadingZeros } from '../lib/inputs'
 
 type Workout = {
   id_workout: number
@@ -15,7 +16,8 @@ type Workout = {
   notes: string
   intensity: number
 }
-type WorkoutForm = Omit<Workout, 'id_workout'>
+// La duración se guarda como texto (se puede borrar el campo, sin 0 pegado delante) y se convierte al enviar
+type WorkoutForm = Omit<Workout, 'id_workout' | 'duration_minutes'> & { duration_minutes: string }
 type WorkoutStats = {
   sessions: number
   active_days: number
@@ -25,7 +27,7 @@ type WorkoutStats = {
   days: { workout_date: string, total_minutes: number, avg_intensity: number }[]
 }
 
-const newForm = (): WorkoutForm => ({ workout_date: daysAgo(0), duration_minutes: 30, notes: '', intensity: 3 })
+const newForm = (): WorkoutForm => ({ workout_date: daysAgo(0), duration_minutes: '30', notes: '', intensity: 3 })
 
 function WorkoutsPage() {
   const [workouts, setWorkouts] = useState<Workout[]>([])
@@ -47,7 +49,7 @@ function WorkoutsPage() {
     setSaving(true)
     try {
       const path = editingId === null ? '/workouts' : `/workouts/${editingId}`
-      await api(path, { method: editingId === null ? 'POST' : 'PUT', body: JSON.stringify(form) })
+      await api(path, { method: editingId === null ? 'POST' : 'PUT', body: JSON.stringify({ ...form, duration_minutes: Number(form.duration_minutes) }) })
       setForm(newForm())
       setEditingId(null)
       setVersion((value) => value + 1)
@@ -60,7 +62,7 @@ function WorkoutsPage() {
 
   function edit(workout: Workout) {
     setEditingId(workout.id_workout)
-    setForm({ workout_date: workout.workout_date.slice(0, 10), duration_minutes: workout.duration_minutes, notes: workout.notes, intensity: workout.intensity })
+    setForm({ workout_date: workout.workout_date.slice(0, 10), duration_minutes: String(workout.duration_minutes), notes: workout.notes, intensity: workout.intensity })
   }
 
   async function remove(id: number) {
@@ -96,7 +98,7 @@ function WorkoutsPage() {
         <h2 className="mb-4 text-lg font-semibold">{editingId === null ? 'Registrar entrenamiento' : 'Editar entrenamiento'}</h2>
         <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
           <label className="field-label">Fecha<input type="date" required value={form.workout_date} onChange={(e) => setForm({ ...form, workout_date: e.target.value })} /></label>
-          <label className="field-label">Duración (minutos)<input type="number" min="1" max="1440" required value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: Number(e.target.value) })} /></label>
+          <label className="field-label">Duración (minutos)<input type="number" min="1" max="1440" required value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: withoutLeadingZeros(e.target.value) })} /></label>
           <label className="field-label">Intensidad (1–5)
             <select value={form.intensity} onChange={(e) => setForm({ ...form, intensity: Number(e.target.value) })}>
               {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
