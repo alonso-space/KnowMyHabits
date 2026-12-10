@@ -30,11 +30,25 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
   const [form, setForm] = useState<FoodForm>(newForm)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const [busyImageId, setBusyImageId] = useState<number | null>(null)
   // La URL de la foto no cambia al reemplazarla; este número obliga al navegador a pedirla de nuevo
   const [imageStamp, setImageStamp] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const pickingFor = useRef<Food | null>(null)
+
+  function resetForm() {
+    setEditingId(null)
+    setForm(newForm())
+  }
+
+  function edit(food: Food) {
+    const nutrients = Object.fromEntries(NUTRIENTS.map(([key]) => [key, String(food[key])])) as Record<NutrientKey, string>
+    setEditingId(food.id_food)
+    setForm({ ...nutrients, name: food.name, serving_size: String(food.serving_size), serving_unit: food.serving_unit, servings_per_pack: food.servings_per_pack === null ? '' : String(food.servings_per_pack), calories: String(food.calories) })
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -43,8 +57,9 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
     try {
       const nutrients = Object.fromEntries(NUTRIENTS.map(([key]) => [key, Number(form[key])]))
       const body = { ...form, ...nutrients, serving_size: Number(form.serving_size), calories: Number(form.calories), servings_per_pack: form.servings_per_pack === '' ? null : Number(form.servings_per_pack) }
-      await api('/foods', { method: 'POST', body: JSON.stringify(body) })
-      setForm(newForm())
+      const path = editingId === null ? '/foods' : `/foods/${editingId}`
+      await api(path, { method: editingId === null ? 'POST' : 'PUT', body: JSON.stringify(body) })
+      resetForm()
       onChange()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar')
@@ -58,6 +73,7 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
     setError('')
     try {
       await api(`/foods/${food.id_food}`, { method: 'DELETE' })
+      if (food.id_food === editingId) resetForm()
       onChange()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar')
@@ -105,11 +121,12 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
   return (
     <section className="panel space-y-4">
       <h2 className="text-lg font-semibold">Mis alimentos <span className="text-sm font-normal text-muted">({foods.length})</span></h2>
-      <p className="text-sm text-muted">Copia los valores de la etiqueta, en la columna «por porción».</p>
+      <p className="text-sm text-muted">Cada alimento representa una porción: copia los valores de la columna «por porción» de la etiqueta.</p>
       {error && <p className="error">{error}</p>}
-      <form onSubmit={save} className="grid gap-4 md:grid-cols-3">
+      <form ref={formRef} onSubmit={save} className="grid scroll-mt-20 gap-4 md:grid-cols-3">
+        {editingId !== null && <p className="text-sm font-medium md:col-span-3">Editando un alimento. Las comidas ya registradas no cambian.</p>}
         <label className="field-label md:col-span-3">Nombre<input required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label className="field-label">Porción<input type="number" min="0.1" max="10000" step="any" required value={form.serving_size} onChange={(e) => setForm({ ...form, serving_size: withoutLeadingZeros(e.target.value) })} /></label>
+        <label className="field-label">Tamaño de 1 porción<input type="number" min="0.1" max="10000" step="any" required value={form.serving_size} onChange={(e) => setForm({ ...form, serving_size: withoutLeadingZeros(e.target.value) })} /></label>
         <label className="field-label">Unidad
           <select value={form.serving_unit} onChange={(e) => setForm({ ...form, serving_unit: e.target.value === 'ml' ? 'ml' : 'g' })}>
             <option value="g">g</option>
@@ -121,7 +138,10 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
         {NUTRIENTS.map(([key, label]) => (
           <label key={key} className="field-label">{label}<input type="number" min="0" step="any" required value={form[key]} onChange={(e) => setForm({ ...form, [key]: withoutLeadingZeros(e.target.value) })} /></label>
         ))}
-        <div className="md:col-span-3"><button className="btn-primary" disabled={saving}>Guardar alimento</button></div>
+        <div className="flex gap-2 md:col-span-3">
+          <button className="btn-primary" disabled={saving}>{editingId === null ? 'Guardar alimento' : 'Actualizar alimento'}</button>
+          {editingId !== null && <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>}
+        </div>
       </form>
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={uploadImage} />
       {foods.map((food) => (
@@ -132,13 +152,14 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
               : <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-line text-muted"><Icon src={utensilsIcon} /></div>}
             <div className="space-y-1">
               <h3 className="font-medium">{food.name}</h3>
-              <p className="text-sm text-muted">Porción {food.serving_size} {food.serving_unit}{food.servings_per_pack !== null && ` · ${food.servings_per_pack} por envase`} · {food.calories} kcal · {food.protein_g} g proteína</p>
+              <p className="text-sm text-muted">1 porción = {food.serving_size} {food.serving_unit}{food.servings_per_pack !== null && ` · ${food.servings_per_pack} por envase`} · {food.calories} kcal · {food.protein_g} g proteína</p>
               <p className="text-xs text-muted">Grasa {food.fat_g} g (sat. {food.saturated_fat_g} g) · Carbohidratos {food.carbs_g} g (azúcares {food.sugars_g} g) · Sodio {food.sodium_mg} mg</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn-secondary" disabled={busyImageId === food.id_food} onClick={() => pickImage(food)}>{busyImageId === food.id_food ? 'Subiendo…' : food.has_image ? 'Cambiar foto' : 'Subir foto'}</button>
             {food.has_image && <button className="btn-secondary" disabled={busyImageId === food.id_food} onClick={() => removeImage(food)}>Quitar foto</button>}
+            <button className="btn-secondary" onClick={() => edit(food)}>Editar</button>
             <button className="btn-danger" onClick={() => remove(food)}>Eliminar</button>
           </div>
         </article>

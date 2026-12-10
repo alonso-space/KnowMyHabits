@@ -2,7 +2,7 @@ export type Theme = 'system' | 'light' | 'dark'
 export type ColorKey = 'chart' | 'accent' | 'page' | 'surface'
 export type Appearance = { theme: Theme, colors: Record<ColorKey, string | null> }
 
-export const DEFAULT_COLORS = { chart: '#208080', accent: '#ff0000' }
+export const DEFAULT_COLORS = { chart: '#802020', accent: '#ff0000' }
 
 const STORAGE_KEY = 'kmh-appearance'
 const THEMES: Theme[] = ['system', 'light', 'dark']

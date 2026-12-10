@@ -44,6 +44,32 @@ async function listFoods(id_user: number): Promise<Food[]> {
   return result.rows;
 }
 
+// No toca las comidas ya registradas: cada entrada guardó sus propios valores
+async function updateFood(id_food: number, id_user: number, input: FoodInput): Promise<Food | null> {
+  const result = await pool.query<Food>(
+    `UPDATE foods SET name = $3, serving_size = $4, serving_unit = $5, servings_per_pack = $6, calories = $7,
+       protein_g = $8, fat_g = $9, saturated_fat_g = $10, carbs_g = $11, sugars_g = $12, sodium_mg = $13
+     WHERE id_food = $1 AND user_id = $2
+     RETURNING ${COLUMNS}`,
+    [
+      id_food,
+      id_user,
+      input.name,
+      input.serving_size,
+      input.serving_unit,
+      input.servings_per_pack,
+      input.calories,
+      input.protein_g,
+      input.fat_g,
+      input.saturated_fat_g,
+      input.carbs_g,
+      input.sugars_g,
+      input.sodium_mg,
+    ],
+  );
+  return result.rows.at(0) ?? null;
+}
+
 // Los registros de comidas ya hechos se conservan: su food_id pasa a NULL
 async function deleteFood(id_food: number, id_user: number): Promise<boolean> {
   const result = await pool.query("DELETE FROM foods WHERE id_food = $1 AND user_id = $2", [id_food, id_user]);
@@ -80,4 +106,4 @@ async function deleteFoodImage(id_food: number, id_user: number): Promise<boolea
   return (result.rowCount ?? 0) > 0;
 }
 
-export default { createFood, listFoods, deleteFood, getFoodImage, saveFoodImage, deleteFoodImage };
+export default { createFood, listFoods, updateFood, deleteFood, getFoodImage, saveFoodImage, deleteFoodImage };

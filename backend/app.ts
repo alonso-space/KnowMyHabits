@@ -5,6 +5,7 @@ import connectPgSimple from "connect-pg-simple";
 import pool from "./src/database/pool.ts";
 import { errorHandler } from "./src/middlewares/errorHandler.ts";
 import authRouter from "./src/routes/authRouter.ts";
+import accountRouter from "./src/routes/accountRouter.ts";
 import workoutsRouter from "./src/routes/workoutsRouter.ts";
 import sleepLogsRouter from "./src/routes/sleepLogsRouter.ts";
 import streaksRouter from "./src/routes/streaksRouter.ts";
@@ -41,6 +42,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use("/account", accountRouter);
 app.use("/workouts", workoutsRouter);
 app.use("/sleep", sleepLogsRouter);
 app.use("/streaks", streaksRouter);

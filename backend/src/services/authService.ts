@@ -18,4 +18,14 @@ async function login(username: string, password: string): Promise<number | null>
   return user && correct ? user.id_user : null;
 }
 
-export default { login };
+// Para confirmar acciones delicadas de alguien que ya inició sesión
+async function confirmPassword(id_user: number, password: string): Promise<boolean> {
+  const result = await pool.query<{ password_hash: string }>(
+    "SELECT password_hash FROM users WHERE id_user = $1",
+    [id_user],
+  );
+  const user = result.rows.at(0);
+  return user !== undefined && (await verifyPassword(password, user.password_hash));
+}
+
+export default { login, confirmPassword };

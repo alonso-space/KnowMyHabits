@@ -2,7 +2,7 @@
 
 /* Cuatro colores personalizables (lib/appearance.ts): chart, accent, page y surface. Los textos y las líneas se derivan de ellos */
 @theme {
-  --color-chart: #208080;
+  --color-chart: #802020;
   --color-accent: #ff0000;
   --color-page: light-dark(#f1f5f9, #0b1215);
   --color-surface: light-dark(#ffffff, #121b20);
@@ -18,13 +18,15 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 /* ink es el texto sobre contenedores (surface) y page-ink el texto directo sobre el fondo (page) */
-body { @apply bg-page text-page-ink; }
-.panel { @apply rounded-lg border border-line bg-surface p-4 text-ink shadow-sm; }
+/* Retícula de puntos, como una carta estelar sobre papel milimetrado; sigue al color de texto elegido */
+body { @apply bg-page text-page-ink tabular-nums; background-image: radial-gradient(color-mix(in oklab, var(--color-page-ink) 11%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
+.panel { @apply rounded-xl border border-line bg-surface p-4 text-ink shadow-sm md:p-5; }
+.stat-card { @apply border-t-4 border-t-chart; }
 /* En @layer base para que las utilidades de Tailwind (rounded-none, p-3...) puedan sobrescribirlos */
 @layer base {
-  button { @apply min-h-10 rounded-md px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60; }
+  button { @apply min-h-10 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
-  input, select, textarea { @apply min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-base font-normal text-ink; }
+  input, select, textarea { @apply min-h-10 w-full rounded-lg border border-line transition hover:border-muted bg-surface px-3 py-2 text-base font-normal text-ink; }
 }
 .btn-primary { @apply bg-ink text-surface hover:opacity-90; }
 .btn-secondary { @apply border border-line bg-surface text-ink hover:bg-page; }

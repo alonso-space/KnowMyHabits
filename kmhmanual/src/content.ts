@@ -152,6 +152,11 @@ export const sections: Section[] = [
       },
       {
         type: 'note',
+        tone: 'warning',
+        text: 'Las copias conservan los datos de las cuentas que se borren después de hacerlas, y al restaurar una copia esas cuentas vuelven. La política de privacidad de la app avisa de que las copias no se modifican al borrar una cuenta; bórralas tú cuando ya no las necesites.',
+      },
+      {
+        type: 'note',
         tone: 'tip',
         text: 'Si la copia está en el mismo disco que la base, un fallo del disco se lleva las dos. Copia el archivo a otro dispositivo de vez en cuando.',
       },

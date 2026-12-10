@@ -2,9 +2,9 @@ type StatCardProps = { label: string, value: string }
 
 function StatCard({ label, value }: StatCardProps) {
   return (
-    <div className="panel p-3! sm:p-4!">
+    <div className="panel stat-card p-3! sm:p-4!">
       <p className="text-xs text-muted sm:text-sm">{label}</p>
-      <p className="text-lg font-semibold sm:text-2xl">{value}</p>
+      <p className="text-xl font-bold tracking-tight sm:text-3xl">{value}</p>
     </div>
   )
 }

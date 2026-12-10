@@ -10,7 +10,7 @@ function NavTabs<Id extends string>({ tabs, current, onSelect, layout }: NavTabs
   return (
     <nav aria-label="Secciones" className={bottom ? 'fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface md:hidden' : 'hidden gap-1 md:flex'}>
       {tabs.map(({ id, label, icon }) => (
-        <button key={id} className={`nav-tab rounded-none border-y-2 border-transparent aria-[current=page]:text-ink ${bottom ? 'flex-1 flex-col gap-0.5 py-2 text-xs aria-[current=page]:border-t-accent' : 'aria-[current=page]:border-b-accent'}`} aria-current={current === id ? 'page' : undefined} onClick={() => onSelect(id)}>
+        <button key={id} className={`nav-tab aria-[current=page]:text-ink ${bottom ? 'flex-1 flex-col gap-0.5 rounded-none border-t-2 border-transparent py-2 text-xs aria-[current=page]:border-t-accent' : 'px-3 aria-[current=page]:bg-accent/10'}`} aria-current={current === id ? 'page' : undefined} onClick={() => onSelect(id)}>
           <Icon src={icon} />{label}
         </button>
       ))}

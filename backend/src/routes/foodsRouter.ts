@@ -11,6 +11,7 @@ const imageBody = express.raw({ type: IMAGE_TYPES, limit: MAX_IMAGE_BYTES });
 router.use(requireLogin);
 router.post("/", foodsController.create);
 router.get("/", foodsController.list);
+router.put("/:id_food", foodsController.update);
 router.delete("/:id_food", foodsController.remove);
 router.get("/:id_food/image", foodsController.getImage);
 router.put("/:id_food/image", imageBody, foodsController.putImage);

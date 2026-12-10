@@ -14,6 +14,14 @@ async function list(req: Request, res: Response): Promise<void> {
   res.json(await foodsService.listFoods(currentUserId(req)));
 }
 
+async function update(req: Request, res: Response): Promise<void> {
+  const id_food = parseId(req.params.id_food);
+  const input = parseFoodInput(req.body);
+  const food = id_food === null ? null : await foodsService.updateFood(id_food, currentUserId(req), input);
+  if (!food) throw new HttpError(404, "Alimento no encontrado.");
+  res.json(food);
+}
+
 async function remove(req: Request, res: Response): Promise<void> {
   const id_food = parseId(req.params.id_food);
   const deleted = id_food !== null && (await foodsService.deleteFood(id_food, currentUserId(req)));
@@ -50,4 +58,4 @@ async function removeImage(req: Request, res: Response): Promise<void> {
   res.status(204).end();
 }
 
-export default { create, list, remove, getImage, putImage, removeImage };
+export default { create, list, update, remove, getImage, putImage, removeImage };
