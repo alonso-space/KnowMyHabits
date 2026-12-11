@@ -5,9 +5,15 @@ import { currentUserId } from "../utils/session.ts";
 import { parseDayQuery, parseFromDate, parseId, parseMealInput } from "../utils/validators.ts";
 
 async function create(req: Request, res: Response): Promise<void> {
-  const meal = await mealsService.createMeal(currentUserId(req), parseMealInput(req.body));
-  if (!meal) throw new HttpError(404, "Alimento no encontrado.");
-  res.status(201).json(meal);
+  res.status(201).json(await mealsService.createMeal(currentUserId(req), parseMealInput(req.body)));
+}
+
+async function update(req: Request, res: Response): Promise<void> {
+  const id_meal = parseId(req.params.id_meal);
+  const input = parseMealInput(req.body);
+  const meal = id_meal === null ? null : await mealsService.updateMeal(id_meal, currentUserId(req), input);
+  if (!meal) throw new HttpError(404, "Comida no encontrada.");
+  res.json(meal);
 }
 
 async function list(req: Request, res: Response): Promise<void> {
@@ -27,4 +33,4 @@ async function remove(req: Request, res: Response): Promise<void> {
   res.status(204).end();
 }
 
-export default { create, list, stats, remove };
+export default { create, update, list, stats, remove };

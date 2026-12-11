@@ -68,6 +68,8 @@ Backend checks, from `backend/`: `npx tsc` for types and `npm test` for the test
 - `POST /auth/register` (controlled by `GUEST_REGISTER`)
 - `POST /auth/login`
 - `POST /auth/logout`
+- `GET /account/export` (downloads all of the user's data as JSON, without the password hash)
+- `DELETE /account` (body `{ "password": "..." }`; deletes the account and all its data, and closes its other sessions; the only owner cannot be deleted)
 - `GET /workouts`
 - `POST /workouts`
 - `GET /workouts/stats?from=AAAA-MM-DD`

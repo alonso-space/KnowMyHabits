@@ -27,4 +27,22 @@ async function createUser(
   }
 }
 
-export default { createUser };
+// Todas las tablas con datos del usuario tienen ON DELETE CASCADE: borrar su fila en users borra todo lo suyo.
+// El último propietario no se borra: sin él nadie podría administrar la instalación y el arranque no crea otro
+async function deleteUser(id_user: number): Promise<boolean> {
+  const result = await pool.query(
+    `DELETE FROM users
+     WHERE id_user = $1
+       AND (
+         role_id <> (SELECT id_role FROM roles WHERE role_name = 'owner')
+         OR (SELECT count(*) FROM users WHERE role_id = (SELECT id_role FROM roles WHERE role_name = 'owner')) > 1
+       )`,
+    [id_user],
+  );
+  if ((result.rowCount ?? 0) === 0) return false;
+  // Cierra también las sesiones abiertas en otros dispositivos
+  await pool.query("DELETE FROM session WHERE sess ->> 'id_user' = $1", [String(id_user)]);
+  return true;
+}
+
+export default { createUser, deleteUser };

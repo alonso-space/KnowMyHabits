@@ -35,6 +35,7 @@ function BodyPage() {
   const [activity, setActivity] = useState('light')
   const [weightDate, setWeightDate] = useState(() => daysAgo(0))
   const [weight, setWeight] = useState('')
+  const [editingWeight, setEditingWeight] = useState(false)
   const [days, setDays] = useState(30)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
@@ -68,11 +69,25 @@ function BodyPage() {
     }
   }
 
+  function resetWeightForm() {
+    setEditingWeight(false)
+    setWeightDate(daysAgo(0))
+    setWeight('')
+  }
+
+  function editWeight(log: WeightLog) {
+    setEditingWeight(true)
+    setWeightDate(log.weigh_date)
+    setWeight(String(log.weight_kg))
+    document.getElementById('weight-form')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   async function removeWeight(id: number) {
     if (!window.confirm('¿Eliminar este peso?')) return
     setError('')
     try {
       await api(`/body/weights/${id}`, { method: 'DELETE' })
+      if (editingWeight) resetWeightForm()
       setVersion((value) => value + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar')
@@ -99,12 +114,15 @@ function BodyPage() {
       {isMinor && <p className="panel text-muted">La categoría de IMC y la meta de calorías solo se calculan para mayores de 18 años.</p>}
       {summary?.maintenance_calories != null && <p className="text-sm text-muted">Estimación orientativa (fórmula de Mifflin-St Jeor por tu nivel de actividad): son las calorías para mantener tu peso. No reemplaza la opinión de un profesional de salud.</p>}
       <LineChart title="Peso" data={points} color={chartColors.chart} formatValue={(kg) => `${kg} kg`} />
-      <section className="panel">
-        <h2 className="mb-4 text-lg font-semibold">Registrar peso</h2>
-        <form onSubmit={(event) => submit(event, '/body/weights', 'POST', { weigh_date: weightDate, weight_kg: Number(weight) }, () => setWeight(''))} className="grid gap-4 md:grid-cols-2">
-          <label className="field-label">Día<input type="date" required value={weightDate} onChange={(e) => setWeightDate(e.target.value)} /></label>
+      <section id="weight-form" className="panel scroll-mt-20">
+        <h2 className="mb-4 text-lg font-semibold">{editingWeight ? 'Editar peso' : 'Registrar peso'}</h2>
+        <form onSubmit={(event) => submit(event, '/body/weights', 'POST', { weigh_date: weightDate, weight_kg: Number(weight) }, resetWeightForm)} className="grid gap-4 md:grid-cols-2">
+          <label className="field-label">Día<input type="date" required disabled={editingWeight} value={weightDate} onChange={(e) => setWeightDate(e.target.value)} /></label>
           <label className="field-label">Peso (kg)<input type="number" min="20" max="400" step="0.1" required value={weight} onChange={(e) => setWeight(withoutLeadingZeros(e.target.value))} /></label>
-          <div className="md:col-span-2"><button className="btn-primary" disabled={saving}>Guardar peso</button></div>
+          <div className="flex gap-2 md:col-span-2">
+            <button className="btn-primary" disabled={saving}>{editingWeight ? 'Actualizar peso' : 'Guardar peso'}</button>
+            {editingWeight && <button type="button" className="btn-secondary" onClick={resetWeightForm}>Cancelar</button>}
+          </div>
         </form>
       </section>
       <section className="panel">
@@ -132,7 +150,10 @@ function BodyPage() {
         {stats?.days.toReversed().map((log) => (
           <article key={log.id_weight_log} className="panel flex items-center justify-between gap-3">
             <p><span className="font-medium">{log.weight_kg} kg</span> <span className="text-sm text-muted">· {new Date(`${log.weigh_date}T12:00:00`).toLocaleDateString('es-CL')}</span></p>
-            <button className="btn-danger" onClick={() => removeWeight(log.id_weight_log)}>Eliminar</button>
+            <div className="flex gap-2">
+              <button className="btn-secondary" onClick={() => editWeight(log)}>Editar</button>
+              <button className="btn-danger" onClick={() => removeWeight(log.id_weight_log)}>Eliminar</button>
+            </div>
           </article>
         ))}
       </section>

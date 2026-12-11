@@ -31,6 +31,7 @@ const newForm = (): SleepForm => ({ sleep_date: daysAgo(0), bedtime: '23:30', wa
 function SleepPage() {
   const [logs, setLogs] = useState<SleepLog[]>([])
   const [form, setForm] = useState<SleepForm>(newForm)
+  const [editing, setEditing] = useState(false)
   const [days, setDays] = useState(14)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
@@ -41,12 +42,24 @@ function SleepPage() {
     api<SleepLog[]>('/sleep').then(setLogs).catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar'))
   }, [version])
 
+  function resetForm() {
+    setEditing(false)
+    setForm(newForm())
+  }
+
+  function edit({ sleep_date, bedtime, wake_time }: SleepLog) {
+    setEditing(true)
+    setForm({ sleep_date, bedtime, wake_time })
+    document.getElementById('sleep-form')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault()
     setError('')
     setSaving(true)
     try {
       await api('/sleep', { method: 'POST', body: JSON.stringify(form) })
+      if (editing) resetForm()
       setVersion((value) => value + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar')
@@ -60,6 +73,7 @@ function SleepPage() {
     setError('')
     try {
       await api(`/sleep/${id}`, { method: 'DELETE' })
+      if (editing) resetForm()
       setVersion((value) => value + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar')
@@ -86,13 +100,14 @@ function SleepPage() {
       </section>
       <BarChart title="Horas dormidas por noche" data={points} color={chartColors.chart} formatValue={(hours) => formatDuration(Math.round(hours * 60))} average={stats?.avg_duration_minutes ? stats.avg_duration_minutes / 60 : null} />
       <SleepSchedule nights={stats?.days ?? []} />
-      <section className="panel">
-        <h2 className="mb-4 text-lg font-semibold">Registrar noche</h2>
+      <section id="sleep-form" className="panel scroll-mt-20">
+        <h2 className="mb-4 text-lg font-semibold">{editing ? 'Editar noche' : 'Registrar noche'}</h2>
         <form onSubmit={save} className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:items-end">
-          <label className="field-label col-span-2 sm:col-span-1">Día que despiertas<input type="date" required value={form.sleep_date} onChange={(e) => setForm({ ...form, sleep_date: e.target.value })} /></label>
-          <label className="field-label">Me acosté<TimeInput value={form.bedtime} onChange={(bedtime) => setForm({ ...form, bedtime })} /></label>
-          <label className="field-label">Desperté<TimeInput value={form.wake_time} onChange={(wake_time) => setForm({ ...form, wake_time })} /></label>
-          <button className="btn-primary col-span-2 sm:col-span-1" disabled={saving}>Guardar</button>
+          <label className="field-label col-span-2 sm:col-span-1">Día que despiertas<input type="date" required disabled={editing} value={form.sleep_date} onChange={(e) => setForm({ ...form, sleep_date: e.target.value })} /></label>
+          <label className="field-label">Me acosté<TimeInput key={`${editing}-${form.sleep_date}`} value={form.bedtime} onChange={(bedtime) => setForm({ ...form, bedtime })} /></label>
+          <label className="field-label">Desperté<TimeInput key={`${editing}-${form.sleep_date}`} value={form.wake_time} onChange={(wake_time) => setForm({ ...form, wake_time })} /></label>
+          <button className="btn-primary col-span-2 sm:col-span-1" disabled={saving}>{editing ? 'Actualizar' : 'Guardar'}</button>
+          {editing && <button type="button" className="btn-secondary col-span-2 sm:col-span-1" onClick={resetForm}>Cancelar</button>}
         </form>
         <p className="mt-2 text-xs text-muted">Guardar una fecha que ya existe la corrige.</p>
       </section>
@@ -105,7 +120,10 @@ function SleepPage() {
               <h3 className="font-medium">{shortDay(log.sleep_date)}</h3>
               <p className="text-sm text-muted">{log.bedtime} → {log.wake_time} · {formatDuration(log.duration_minutes)}</p>
             </div>
-            <button className="btn-danger" onClick={() => remove(log.id_sleep_log)}>Eliminar</button>
+            <div className="flex gap-2">
+              <button className="btn-secondary" onClick={() => edit(log)}>Editar</button>
+              <button className="btn-danger" onClick={() => remove(log.id_sleep_log)}>Eliminar</button>
+            </div>
           </article>
         ))}
       </section>

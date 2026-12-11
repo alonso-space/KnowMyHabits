@@ -17,6 +17,8 @@ const MealsPage = lazy(() => import('./pages/MealsPage'))
 const BodyPage = lazy(() => import('./pages/BodyPage'))
 const StreaksPage = lazy(() => import('./pages/StreaksPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
 
 const TABS = [
   { id: 'sleep', label: 'Sueño', icon: moonIcon },
@@ -41,7 +43,10 @@ function App() {
   const [loggedIn, setLoggedIn] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [tab, setTab] = useState<TabId>('sleep')
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [confirm, setConfirm] = useState('')
+  const [accepted, setAccepted] = useState(false)
+  const [tab, setTab] = useState<TabId | 'about' | 'legal'>('sleep')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -64,19 +69,77 @@ function App() {
     }
   }
 
+  // Tras crear la cuenta se inicia sesión sola: así no hay que escribir los datos dos veces
+  async function register(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    if (password !== confirm) {
+      setError('Las contraseñas no coinciden.')
+      return
+    }
+    setLoading(true)
+    try {
+      const body = JSON.stringify({ username, password })
+      await api('/auth/register', { method: 'POST', body })
+      await api('/auth/login', { method: 'POST', body })
+      setPassword('')
+      setConfirm('')
+      setAccepted(false)
+      setMode('login')
+      setLoggedIn(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function switchMode() {
+    setMode(mode === 'login' ? 'register' : 'login')
+    setError('')
+    setConfirm('')
+    setAccepted(false)
+  }
+
   async function logout() {
     try { await api('/auth/logout', { method: 'POST' }) } finally { setLoggedIn(false) }
   }
 
+  function openPage(page: 'about' | 'legal') {
+    setTab(page)
+    window.scrollTo({ top: 0 })
+  }
+
+  // Las condiciones se pueden leer antes de iniciar sesión
+  if (!loggedIn && tab === 'legal') return (
+    <main className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-8">
+      <button className="btn-secondary" onClick={() => setTab('sleep')}>← Volver</button>
+      <Suspense fallback={<p className="text-sm text-page-ink/60">Cargando…</p>}>
+        <LegalPage />
+      </Suspense>
+    </main>
+  )
+
+  const registering = mode === 'register'
+
   if (!loggedIn) return (
     <main className="grid min-h-screen place-items-center p-4">
-      <form onSubmit={login} className="panel w-full max-w-sm space-y-4">
+      <form onSubmit={registering ? register : login} className="panel w-full max-w-sm space-y-4 p-6! shadow-xl!">
         <Brand />
-        <p className="text-sm text-muted">Inicia sesión para ver tus hábitos.</p>
-        <label className="field-label">Usuario<input autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} /></label>
-        <label className="field-label">Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <p className="text-sm text-muted">{registering ? 'Crea una cuenta para empezar a registrar tus hábitos.' : 'Inicia sesión para ver tus hábitos.'}</p>
+        <label className="field-label">Usuario<input autoComplete="username" required maxLength={100} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+        <label className="field-label">Contraseña<input type="password" autoComplete={registering ? 'new-password' : 'current-password'} required minLength={registering ? 8 : undefined} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />{registering && <span className="text-xs font-normal text-muted">Entre 8 y 128 caracteres. No hay recuperación de contraseña: guárdala bien.</span>}</label>
+        {registering && <label className="field-label">Repite la contraseña<input type="password" autoComplete="new-password" required maxLength={128} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>}
+        {registering && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 size-4 min-h-0 shrink-0 p-0" />
+            <span>Acepto los <button type="button" className="min-h-0 p-0 underline" onClick={() => openPage('legal')}>términos de uso y la política de privacidad</button>.</span>
+          </label>
+        )}
         {error && <p className="error">{error}</p>}
-        <button className="btn-primary w-full" disabled={loading}>{loading ? 'Entrando…' : 'Iniciar sesión'}</button>
+        <button className="btn-primary w-full" disabled={loading}>{registering ? (loading ? 'Creando…' : 'Crear cuenta') : (loading ? 'Entrando…' : 'Iniciar sesión')}</button>
+        <button type="button" className="min-h-0 w-full p-1 text-sm underline" onClick={switchMode}>{registering ? 'Ya tengo cuenta' : 'Crear una cuenta'}</button>
+        <button type="button" className="min-h-0 w-full p-1 text-xs text-muted underline" onClick={() => openPage('legal')}>Privacidad y términos</button>
       </form>
     </main>
   )
@@ -97,10 +160,12 @@ function App() {
           {tab === 'meals' && <MealsPage />}
           {tab === 'body' && <BodyPage />}
           {tab === 'streaks' && <StreaksPage />}
-          {tab === 'settings' && <SettingsPage />}
+          {tab === 'settings' && <SettingsPage onAccountDeleted={() => setLoggedIn(false)} />}
+          {tab === 'about' && <AboutPage />}
+          {tab === 'legal' && <LegalPage />}
         </Suspense>
       </main>
-      <footer className="border-t border-page-ink/15 py-4 text-center text-xs text-page-ink/60">KnowMyHabits · tus hábitos, tus datos</footer>
+      <footer className="border-t border-page-ink/15 py-4 text-center text-xs text-page-ink/60">KnowMyHabits · tus hábitos, tus datos · <button className="min-h-0 p-1 underline" onClick={() => openPage('about')}>Acerca del proyecto</button> · <button className="min-h-0 p-1 underline" onClick={() => openPage('legal')}>Privacidad y términos</button></footer>
       <NavTabs tabs={TABS} current={tab} onSelect={setTab} layout="bottom" />
     </div>
   )

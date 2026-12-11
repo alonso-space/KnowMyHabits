@@ -19,3 +19,5 @@ function limiter(windowMinutes: number, limit: number, message: string) {
 export const loginLimiter = limiter(15, 10, "Demasiados intentos de inicio de sesión. Espera unos minutos.");
 
 export const registerLimiter = limiter(60, 5, "Demasiados registros desde esta red. Inténtalo más tarde.");
+
+export const accountLimiter = limiter(15, 10, "Demasiados intentos. Espera unos minutos.");

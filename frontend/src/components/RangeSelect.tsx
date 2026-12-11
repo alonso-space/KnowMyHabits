@@ -4,7 +4,7 @@ type RangeSelectProps = { value: number, onChange: (days: number) => void }
 
 function RangeSelect({ value, onChange }: RangeSelectProps) {
   return (
-    <select aria-label="Periodo" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+    <select aria-label="Periodo" className="w-auto!" value={value} onChange={(e) => onChange(Number(e.target.value))}>
       {RANGES.map((days) => <option key={days} value={days}>Últimos {days} días</option>)}
     </select>
   )

@@ -95,6 +95,6 @@ Una tarea no está terminada hasta que pasan las comprobaciones de la parte que 
 - Mantener `README.md` y el manual `kmhmanual/` al día cuando cambie el comportamiento visible, la configuración o un comando de despliegue.
 
 ## Identidad
-- **Colores por defecto (fábrica y fallback):** `#ff0000` y `#208080`, pensados para que el usuario pueda personalizar casi todos los colores importantes de la página.
+- **Colores por defecto (fábrica y fallback):** `#ff0000` y `#802020`, pensados para que el usuario pueda personalizar casi todos los colores importantes de la página.
 - **Tema estético:** Analítica y estadística, con un guiño espacial sutil.
 - **Estilo visual:** Limpio, legible y centrado en los datos, evitando decoración excesiva y respetando la personalización activa del usuario.

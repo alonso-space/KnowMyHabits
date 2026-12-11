@@ -40,6 +40,8 @@ function MealsPage() {
   // Los números de cada fila se guardan como texto (se puede borrar el campo, sin 0 pegado delante) y se convierten al enviar
   const [items, setItems] = useState<MealItemForm[]>(() => [newItem(0)])
   const nextKey = useRef(1)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const formSection = useRef<HTMLElement>(null)
   const [days, setDays] = useState(14)
   const [version, setVersion] = useState(0)
   const [foodsVersion, setFoodsVersion] = useState(0)
@@ -60,7 +62,7 @@ function MealsPage() {
 
   useEffect(() => {
     api<Preset[]>('/presets').then(setPresets).catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar los presets'))
-  }, [presetsVersion])
+  }, [presetsVersion, foodsVersion])
 
   // La meta es opcional (hace falta el perfil de Cuerpo): si no carga, el gráfico simplemente no la muestra
   useEffect(() => {
@@ -69,6 +71,19 @@ function MealsPage() {
 
   function updateItem(key: number, patch: Partial<MealItemForm>) {
     setItems((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item))
+  }
+
+  function resetForm() {
+    setEditingId(null)
+    setMealName('')
+    setItems([newItem(nextKey.current++)])
+  }
+
+  function edit(meal: Meal) {
+    setEditingId(meal.id_meal)
+    setMealName(meal.name)
+    setItems(meal.entries.map((entry) => ({ key: nextKey.current++, foodId: entry.food_id === null ? '' : String(entry.food_id), servings: String(entry.servings), name: entry.name, calories: String(entry.calories), protein: String(entry.protein_g) })))
+    formSection.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
   async function save(event: FormEvent) {
@@ -84,9 +99,9 @@ function MealsPage() {
           return food ? { food_id: food.id_food, servings: Number(item.servings) } : { name: item.name, calories: Number(item.calories), protein_g: Number(item.protein) }
         }),
       }
-      await api('/meals', { method: 'POST', body: JSON.stringify(body) })
-      setMealName('')
-      setItems([newItem(nextKey.current++)])
+      const path = editingId === null ? '/meals' : `/meals/${editingId}`
+      await api(path, { method: editingId === null ? 'POST' : 'PUT', body: JSON.stringify(body) })
+      resetForm()
       setVersion((value) => value + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar')
@@ -137,6 +152,7 @@ function MealsPage() {
     setError('')
     try {
       await api(`/meals/${id}`, { method: 'DELETE' })
+      if (id === editingId) resetForm()
       setVersion((value) => value + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar')
@@ -166,8 +182,9 @@ function MealsPage() {
       </section>
       <BarChart title="Calorías por día" data={points} color={chartColors.chart} formatValue={(kcal) => `${kcal} kcal`} average={averagePerTrackedDay} averageLabel="Prom. día registrado" target={target} targetLabel="Mantenimiento" />
       <MealPresets presets={presets} date={date} busy={saving} onApply={applyPreset} onRemove={removePreset} />
-      <section className="panel">
-        <h2 className="mb-4 text-lg font-semibold">Registrar comida</h2>
+      <section ref={formSection} className="panel scroll-mt-20">
+        <h2 className="mb-4 text-lg font-semibold">{editingId === null ? 'Registrar comida' : 'Editar comida'}</h2>
+        {editingId !== null && <p className="mb-4 text-sm text-muted">Al guardar se recalcula con los valores actuales del catálogo.</p>}
         <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
           <label className="field-label">Día<input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <label className="field-label">Comida
@@ -181,7 +198,8 @@ function MealsPage() {
           </div>
           <div className="flex flex-wrap gap-2 md:col-span-2">
             <button type="button" className="btn-secondary" disabled={items.length >= 30} onClick={() => setItems((current) => [...current, newItem(nextKey.current++)])}>Agregar otro alimento</button>
-            <button className="btn-primary" disabled={saving}>Guardar comida</button>
+            <button className="btn-primary" disabled={saving}>{editingId === null ? 'Guardar comida' : 'Actualizar comida'}</button>
+            {editingId !== null && <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>}
           </div>
         </form>
       </section>
@@ -197,6 +215,7 @@ function MealsPage() {
               </div>
               <div className="flex gap-2">
                 {meal.entries.some((entry) => entry.food_id !== null) && <button className="btn-secondary" title="Solo guarda los alimentos del catálogo" onClick={() => saveAsPreset(meal)}>Guardar como preset</button>}
+                <button className="btn-secondary" onClick={() => edit(meal)}>Editar</button>
                 <button className="btn-danger" onClick={() => remove(meal.id_meal)}>Eliminar</button>
               </div>
             </div>

@@ -24,9 +24,7 @@ async function apply(req: Request, res: Response): Promise<void> {
   const preset = id_meal_preset === null ? null : await presetsService.getPresetMealInput(id_meal_preset, id_user);
   if (!preset) throw new HttpError(404, "Preset no encontrado.");
   if (preset.items.length === 0) throw new HttpError(400, "El preset ya no tiene alimentos.");
-  const meal = await mealsService.createMeal(id_user, { meal_date, ...preset });
-  if (!meal) throw new HttpError(404, "Alimento no encontrado.");
-  res.status(201).json(meal);
+  res.status(201).json(await mealsService.createMeal(id_user, { meal_date, ...preset }));
 }
 
 async function remove(req: Request, res: Response): Promise<void> {

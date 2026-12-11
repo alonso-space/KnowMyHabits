@@ -23,7 +23,7 @@ function MealItemRow({ item, foods, canRemove, onChange, onRemove }: MealItemRow
         </select>
       </label>
       {food ? (
-        <label className="field-label">Porciones (de {food.serving_size} {food.serving_unit}) · ≈ {Math.round(food.calories * Number(item.servings))} kcal
+        <label className="field-label">Porciones (1 = {food.serving_size} {food.serving_unit}; puede ser 0.5) · ≈ {Math.round(food.calories * Number(item.servings))} kcal
           <input type="number" min="0.01" max="100" step="any" required value={item.servings} onChange={(e) => onChange({ servings: withoutLeadingZeros(e.target.value) })} />
         </label>
       ) : (
