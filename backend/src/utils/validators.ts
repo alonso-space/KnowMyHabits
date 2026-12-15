@@ -52,6 +52,28 @@ export function parseId(value: unknown): number | null {
   return Number(value);
 }
 
+export type AssignableRole = "admin" | "member";
+
+export type RoleInput = {
+  role: AssignableRole;
+  trusted: boolean;
+};
+
+// Solo hay un owner y no se asigna nunca: el panel elige entre admin y member. trusted solo tiene sentido en admins
+export function parseRoleInput(body: unknown): RoleInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { role, trusted = false } = body as Record<string, unknown>;
+  if (role !== "admin" && role !== "member") {
+    throw new HttpError(400, "role debe ser admin o member.");
+  }
+  if (typeof trusted !== "boolean") {
+    throw new HttpError(400, "trusted debe ser true o false.");
+  }
+  return { role, trusted: role === "admin" && trusted };
+}
+
 function isValidDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   if (value < "1900-01-01") return false;

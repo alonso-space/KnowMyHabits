@@ -15,6 +15,7 @@ export default defineConfig({
       '/meals': 'http://localhost:3000',
       '/body': 'http://localhost:3000',
       '/presets': 'http://localhost:3000',
+      '/admin': 'http://localhost:3000',
       '/health': 'http://localhost:3000',
     },
   },

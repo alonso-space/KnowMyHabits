@@ -82,6 +82,10 @@ export const sections: Section[] = [
         type: 'text',
         text: 'El propietario se crea solo si la base no tiene usuarios, y nunca sobrescribe cuentas existentes.',
       },
+      {
+        type: 'text',
+        text: 'Hay un solo propietario y no se puede borrar ni reemplazar. Desde la pestaña Admin crea cuentas, asciende admins y modera; con `GUEST_REGISTER=false` es la única forma de tener usuarios nuevos.',
+      },
     ],
   },
   {

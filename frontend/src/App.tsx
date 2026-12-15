@@ -7,6 +7,8 @@ import utensilsIcon from './assets/icons/utensils.svg'
 import rulerIcon from './assets/icons/ruler.svg'
 import flameIcon from './assets/icons/flame.svg'
 import settingsIcon from './assets/icons/settings.svg'
+import shieldIcon from './assets/icons/shield.svg'
+import DataSection from './components/DataSection'
 import NavTabs from './components/NavTabs'
 import './App.css'
 
@@ -17,6 +19,7 @@ const MealsPage = lazy(() => import('./pages/MealsPage'))
 const BodyPage = lazy(() => import('./pages/BodyPage'))
 const StreaksPage = lazy(() => import('./pages/StreaksPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
 const LegalPage = lazy(() => import('./pages/LegalPage'))
 
@@ -28,7 +31,11 @@ const TABS = [
   { id: 'streaks', label: 'Rachas', icon: flameIcon },
   { id: 'settings', label: 'Ajustes', icon: settingsIcon },
 ] as const
-type TabId = (typeof TABS)[number]['id']
+type TabId = (typeof TABS)[number]['id'] | 'admin'
+type Me = { id_user: number, role: 'owner' | 'admin' | 'member', trusted: boolean, banned: boolean }
+
+// Solo el owner y los admins ven esta pestaña; la API vuelve a comprobar el rol en cada acción
+const ADMIN_TAB = { id: 'admin', label: 'Admin', icon: shieldIcon } as const
 
 function Brand() {
   return (
@@ -40,7 +47,7 @@ function Brand() {
 }
 
 function App() {
-  const [loggedIn, setLoggedIn] = useState(false)
+  const [me, setMe] = useState<Me | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [mode, setMode] = useState<'login' | 'register'>('login')
@@ -50,9 +57,15 @@ function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // No hay endpoint de "quién soy": si la lista responde, la sesión sigue activa
+  // /auth/me responde si la sesión sigue activa y con qué rol
   useEffect(() => {
-    api('/workouts').then(() => setLoggedIn(true)).catch(() => setLoggedIn(false))
+    api<Me>('/auth/me').then(setMe).catch(() => setMe(null))
+  }, [])
+
+  useEffect(() => {
+    const refresh = () => { api<Me>('/auth/me').then(setMe).catch(() => setMe(null)) }
+    window.addEventListener('session-changed', refresh)
+    return () => window.removeEventListener('session-changed', refresh)
   }, [])
 
   async function login(event: FormEvent) {
@@ -61,7 +74,7 @@ function App() {
     setLoading(true)
     try {
       await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
-      setLoggedIn(true)
+      setMe(await api<Me>('/auth/me'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión')
     } finally {
@@ -86,7 +99,7 @@ function App() {
       setConfirm('')
       setAccepted(false)
       setMode('login')
-      setLoggedIn(true)
+      setMe(await api<Me>('/auth/me'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta')
     } finally {
@@ -102,7 +115,7 @@ function App() {
   }
 
   async function logout() {
-    try { await api('/auth/logout', { method: 'POST' }) } finally { setLoggedIn(false) }
+    try { await api('/auth/logout', { method: 'POST' }) } finally { setMe(null) }
   }
 
   function openPage(page: 'about' | 'legal') {
@@ -111,7 +124,7 @@ function App() {
   }
 
   // Las condiciones se pueden leer antes de iniciar sesión
-  if (!loggedIn && tab === 'legal') return (
+  if ((me === null || me.banned) && tab === 'legal') return (
     <main className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-8">
       <button className="btn-secondary" onClick={() => setTab('sleep')}>← Volver</button>
       <Suspense fallback={<p className="text-sm text-page-ink/60">Cargando…</p>}>
@@ -122,7 +135,7 @@ function App() {
 
   const registering = mode === 'register'
 
-  if (!loggedIn) return (
+  if (me === null) return (
     <main className="grid min-h-screen place-items-center p-4">
       <form onSubmit={registering ? register : login} className="panel w-full max-w-sm space-y-4 p-6! shadow-xl!">
         <Brand />
@@ -144,13 +157,32 @@ function App() {
     </main>
   )
 
+  if (me.banned) return (
+    <main className="mx-auto w-full max-w-2xl space-y-4 p-4 md:p-8">
+      <Brand />
+      <section className="panel space-y-2">
+        <h2 className="text-lg font-semibold">Tu cuenta está suspendida</h2>
+        <p className="text-sm">No puedes usar la app, pero tus datos siguen siendo tuyos: puedes descargarlos o borrar tu cuenta.</p>
+      </section>
+      <DataSection isOwner={false} onAccountDeleted={() => setMe(null)} />
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-secondary" onClick={logout}>Salir</button>
+        <button className="btn-secondary" onClick={() => openPage('legal')}>Privacidad y términos</button>
+      </div>
+    </main>
+  )
+
+  const tabs = me.role === 'member' ? TABS : [...TABS, ADMIN_TAB]
+
   return (
     <div className="flex min-h-screen flex-col pb-16 md:pb-0">
-      <header className="sticky top-0 z-10 border-b border-line bg-surface/90 text-ink backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2 md:px-8">
-          <Brand />
-          <NavTabs tabs={TABS} current={tab} onSelect={setTab} layout="top" />
-          <button className="btn-secondary" onClick={logout}>Salir</button>
+      <header className="sticky top-0 z-10 border-b-4 border-accent bg-surface/90 text-ink backdrop-blur">
+        <div className="mx-auto max-w-5xl px-4 md:px-8">
+          <div className="flex items-center justify-between gap-4 py-3">
+            <Brand />
+            <button className="btn-secondary shrink-0" onClick={logout}>Salir</button>
+          </div>
+          <NavTabs tabs={tabs} current={tab} onSelect={setTab} layout="top" />
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">
@@ -160,13 +192,14 @@ function App() {
           {tab === 'meals' && <MealsPage />}
           {tab === 'body' && <BodyPage />}
           {tab === 'streaks' && <StreaksPage />}
-          {tab === 'settings' && <SettingsPage onAccountDeleted={() => setLoggedIn(false)} />}
+          {tab === 'admin' && me.role !== 'member' && <AdminPage isOwner={me.role === 'owner'} />}
+          {tab === 'settings' && <SettingsPage isOwner={me.role === 'owner'} onAccountDeleted={() => setMe(null)} />}
           {tab === 'about' && <AboutPage />}
           {tab === 'legal' && <LegalPage />}
         </Suspense>
       </main>
       <footer className="border-t border-page-ink/15 py-4 text-center text-xs text-page-ink/60">KnowMyHabits · tus hábitos, tus datos · <button className="min-h-0 p-1 underline" onClick={() => openPage('about')}>Acerca del proyecto</button> · <button className="min-h-0 p-1 underline" onClick={() => openPage('legal')}>Privacidad y términos</button></footer>
-      <NavTabs tabs={TABS} current={tab} onSelect={setTab} layout="bottom" />
+      <NavTabs tabs={tabs} current={tab} onSelect={setTab} layout="bottom" />
     </div>
   )
 }

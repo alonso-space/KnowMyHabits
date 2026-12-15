@@ -9,13 +9,8 @@ import {
   destroySession,
   regenerateSession,
 } from "../utils/session.ts";
-import {
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  USERNAME_MAX_LENGTH,
-  isValidPassword,
-  parseUsername,
-} from "../utils/validators.ts";
+import { parseNewCredentials } from "../utils/credentials.ts";
+import { parseUsername } from "../utils/validators.ts";
 
 async function login(req: Request, res: Response): Promise<void> {
   const username = parseUsername(req.body?.username);
@@ -35,20 +30,7 @@ async function login(req: Request, res: Response): Promise<void> {
 async function register(req: Request, res: Response): Promise<void> {
   if (!settings.guestRegister)
     throw new HttpError(403, "El registro está deshabilitado.");
-  const username = parseUsername(req.body?.username);
-  const password = req.body?.password;
-  if (username === null) {
-    throw new HttpError(
-      400,
-      `El usuario debe tener entre 1 y ${USERNAME_MAX_LENGTH} caracteres.`,
-    );
-  }
-  if (!isValidPassword(password)) {
-    throw new HttpError(
-      400,
-      `La contraseña debe tener entre ${PASSWORD_MIN_LENGTH} y ${PASSWORD_MAX_LENGTH} caracteres.`,
-    );
-  }
+  const { username, password } = parseNewCredentials(req.body);
   const user = await usersService.createUser(username, password);
   res.status(201).json(user);
 }
@@ -59,4 +41,9 @@ async function logout(req: Request, res: Response): Promise<void> {
   res.status(204).end();
 }
 
-export default { login, register, logout };
+// El frontend lo usa para saber si hay sesión y qué rol tiene (solo para mostrar u ocultar el panel; la API vuelve a comprobarlo)
+function me(_req: Request, res: Response): void {
+  res.json(res.locals.actor);
+}
+
+export default { login, register, logout, me };

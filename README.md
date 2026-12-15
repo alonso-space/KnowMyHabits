@@ -68,8 +68,10 @@ Backend checks, from `backend/`: `npx tsc` for types and `npm test` for the test
 - `POST /auth/register` (controlled by `GUEST_REGISTER`)
 - `POST /auth/login`
 - `POST /auth/logout`
+- `GET /auth/me` (the current user's id, role and whether the account is banned)
 - `GET /account/export` (downloads all of the user's data as JSON, without the password hash)
-- `DELETE /account` (body `{ "password": "..." }`; deletes the account and all its data, and closes its other sessions; the only owner cannot be deleted)
+- `POST /account/import` (body `{ "password": "...", "data": <exported JSON> }`, up to 20 MB; replaces all of the user's habit data in one transaction)
+- `DELETE /account` (body `{ "password": "..." }`; deletes the account and all its data, and closes its other sessions; the owner cannot be deleted)
 - `GET /workouts`
 - `POST /workouts`
 - `GET /workouts/stats?from=AAAA-MM-DD`
@@ -80,5 +82,22 @@ Backend checks, from `backend/`: `npx tsc` for types and `npm test` for the test
 - `GET /streaks?today=AAAA-MM-DD`, `POST /streaks`
 - `POST /streaks/:id_streak/light`, `POST /streaks/:id_streak/extinguish` (cuerpo `{ "today": "AAAA-MM-DD" }`)
 - `PUT /streaks/:id_streak` (nombre, descripción, meta y color; incluye `today`), `DELETE /streaks/:id_streak`
+- `GET /admin/users` (owner and admins; each user comes with `can_ban`, `can_delete` and `can_set_role`: what the caller may do with them)
+- `POST /admin/users` (owner only; body `{ "username": "...", "password": "..." }`; always creates a member)
+- `POST /admin/users/:id_user/ban`, `POST /admin/users/:id_user/unban`
+- `PUT /admin/users/:id_user/role` (owner only; body `{ "role": "admin" | "member", "trusted": false }`)
+- `DELETE /admin/users/:id_user` (body `{ "password": "..." }`, the caller’s own password)
 
 Workouts and sleep logs are scoped to the authenticated user.
+
+## Roles and the admin panel
+
+There is exactly one owner. It is created on the first start from `OWNER_USER` and `OWNER_PASSWORD`, a unique index in `schema.sql` forbids a second one, and no endpoint assigns that role. The owner and the admins see the **Admin** tab:
+
+- **Owner**: creates users, promotes members to admin (optionally *trusted*), bans, unbans and deletes any admin or member. It cannot be banned or deleted, not even by itself.
+- **Admin**: bans and unbans members.
+- **Trusted admin**: the same, and also deletes members that are already banned.
+
+A banned user can still log in, but only to download their data or delete their account. Admins cannot lift a ban set by the owner. Deleting a user asks for the caller's password.
+
+With `GUEST_REGISTER=false` the owner creates every new account from this tab. Who may act on whom is decided only in `backend/src/utils/permissions.ts`; the API enforces it on every action, and the interface just shows the buttons the API says are allowed.

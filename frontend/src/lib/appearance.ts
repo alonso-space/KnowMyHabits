@@ -15,7 +15,7 @@ const EMPTY_COLORS: Appearance['colors'] = { chart: null, accent: null, page: nu
 // Cada color personalizado pisa su variable CSS; fondo y contenedores además fijan el color del texto que va encima
 const VARIABLES: Record<ColorKey, { color: string, ink?: string }> = {
   chart: { color: '--color-chart' },
-  accent: { color: '--color-accent' },
+  accent: { color: '--color-accent', ink: '--color-accent-ink' },
   page: { color: '--color-page', ink: '--color-page-ink' },
   surface: { color: '--color-surface', ink: '--color-ink' },
 }
@@ -40,6 +40,15 @@ function inkFor(hex: string): string {
   return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? DARK_INK : LIGHT_INK
 }
 
+// El acento se usa de fondo en botones: se elige negro o blanco según cuál dé más contraste (fórmula WCAG)
+function accentInkFor(hex: string): string {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? '#000000' : '#ffffff'
+}
+
 export function applyAppearance({ theme, colors }: Appearance): void {
   const root = document.documentElement
   if (theme === 'system') root.removeAttribute('data-theme')
@@ -49,7 +58,7 @@ export function applyAppearance({ theme, colors }: Appearance): void {
     const value = colors[key]
     if (value) {
       root.style.setProperty(color, value)
-      if (ink) root.style.setProperty(ink, inkFor(value))
+      if (ink) root.style.setProperty(ink, key === 'accent' ? accentInkFor(value) : inkFor(value))
     } else {
       root.style.removeProperty(color)
       if (ink) root.style.removeProperty(ink)

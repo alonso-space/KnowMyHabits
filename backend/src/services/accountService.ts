@@ -1,4 +1,5 @@
 import pool from "../database/pool.ts";
+import { FORMAT_VERSION } from "../utils/importData.ts";
 
 // Consultas fijas: el único valor que cambia es el id del usuario y va siempre parametrizado.
 // NUMERIC se convierte con ::float8 (pg lo entrega como texto) y las fotos van en base64
@@ -61,6 +62,7 @@ async function exportData(id_user: number): Promise<Record<string, unknown>> {
       rows(SQL.mealPresetItems, id_user),
     ]);
   return {
+    format_version: FORMAT_VERSION,
     exported_at: new Date().toISOString(),
     user: user.at(0) ?? null,
     workouts,
