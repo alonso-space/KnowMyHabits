@@ -4,7 +4,7 @@
 @theme {
   --color-chart: #802020;
   --color-accent: #ff0000;
-  --color-accent-ink: #000000;
+  --color-accent-ink: #ffffff;
   --color-page: light-dark(#f1f5f9, #0b1215);
   --color-surface: light-dark(#ffffff, #121b20);
   --color-ink: light-dark(#0f172a, #e6edf0);
@@ -29,10 +29,13 @@ body { @apply bg-page text-page-ink tabular-nums; background-image: radial-gradi
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
   input, select, textarea { @apply min-h-10 w-full rounded-lg border border-line transition hover:border-accent bg-surface px-3 py-2 text-base font-normal text-ink; }
 }
+/* En @layer components (y no suelto) para que utilidades como aria-[current=page]:text-accent-ink puedan sobrescribir su color */
+@layer components {
+  .nav-tab { @apply flex items-center justify-center gap-2 text-muted hover:text-ink; }
+}
 .btn-primary { @apply bg-accent text-accent-ink hover:brightness-90; }
 .btn-secondary { @apply border-2 border-accent bg-surface text-ink hover:bg-accent/15; }
 .btn-danger { @apply border border-danger/40 bg-surface text-danger hover:bg-danger/10; }
-.nav-tab { @apply flex items-center justify-center gap-2 text-muted hover:text-ink; }
 .page-title { @apply border-l-8 border-accent pl-3 text-xl font-semibold text-page-ink; }
 .field-label { @apply flex flex-col gap-1 text-sm font-medium; }
 .error { @apply rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger; }

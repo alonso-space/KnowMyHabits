@@ -35,6 +35,7 @@ Guía para agentes de IA que trabajen en este repositorio.
 - El stack tiene cuatro servicios: `db` (Postgres), `api`, `web` (nginx con el frontend compilado) y `caddy`. Solo Caddy publica puertos.
 - El `Dockerfile` de la API está en `backend/` y se construye con la raíz como contexto: imagen `node:24-alpine`, `npm ci --omit=dev`, `USER node`, `CMD ["npm", "start"]`. El `.dockerignore` está en la raíz y el `Dockerfile` del frontend en `frontend/`.
 - En desarrollo se usa `node --watch` directo; Docker sirve para probar las imágenes y para desplegar.
+- Termux usa ese mismo flujo sin Docker (guía en el manual). No hay código, scripts ni ramas específicos de Termux: solo documentación y `.env`. Si un cambio pensado para Termux toca el código, tiene que funcionar igual en Docker. En particular, `vite build` no debe leer el `.env`: en la imagen de `web` no existe.
 
 ## Base de datos
 
