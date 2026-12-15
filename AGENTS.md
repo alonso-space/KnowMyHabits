@@ -52,6 +52,7 @@ Guía para agentes de IA que trabajen en este repositorio.
 - Los mensajes de error al frontend no revelan detalles internos (stack traces, consultas, rutas). El detalle va al log del servidor.
 - Las contraseñas no se guardan, registran ni loguean en claro, y no se les hace `trim`. Se hashean con scrypt de `node:crypto` (`utils/passwords.ts`). El largo permitido es de 8 a 128 caracteres (`utils/validators.ts`); no añadir reglas de complejidad por cuenta propia.
 - Permisos con el mínimo privilegio: los roles (`owner`, `admin`, `member`) se comprueban en middlewares de Express, nunca confiando en que la interfaz oculte un botón.
+- Hay un solo propietario: lo crea `bootstrap.ts`, un índice único de `schema.sql` impide un segundo y ningún endpoint asigna ese rol. Quién puede actuar sobre quién se decide solo en `utils/permissions.ts`; los servicios de admin comprueban el permiso con la fila del objetivo bloqueada (`FOR UPDATE`) y la interfaz solo muestra los botones que la API indica (`can_ban`, `can_delete`, `can_set_role`).
 - La sesión usa `express-session` con la cookie `kmh.sid` (`HttpOnly`, `SameSite=Strict`) y solo guarda `id_user`. El registro público siempre crea usuarios `member`: el rol nunca se recibe del frontend.
 - Todo dato de un usuario se consulta filtrando por su `user_id`; si no es suyo, se responde 404.
 

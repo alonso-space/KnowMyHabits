@@ -4,6 +4,7 @@
 @theme {
   --color-chart: #802020;
   --color-accent: #ff0000;
+  --color-accent-ink: #000000;
   --color-page: light-dark(#f1f5f9, #0b1215);
   --color-surface: light-dark(#ffffff, #121b20);
   --color-ink: light-dark(#0f172a, #e6edf0);
@@ -13,25 +14,25 @@
   --color-danger: light-dark(#dc2626, #f87171);
 }
 /* light-dark() elige según color-scheme: sin data-theme sigue al sistema */
-:root { color-scheme: light dark; }
+:root { color-scheme: light dark; accent-color: var(--color-accent); }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
 /* ink es el texto sobre contenedores (surface) y page-ink el texto directo sobre el fondo (page) */
 /* Retícula de puntos, como una carta estelar sobre papel milimetrado; sigue al color de texto elegido */
 body { @apply bg-page text-page-ink tabular-nums; background-image: radial-gradient(color-mix(in oklab, var(--color-page-ink) 11%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
-.panel { @apply rounded-xl border border-line bg-surface p-4 text-ink shadow-sm md:p-5; }
+.panel { @apply rounded-xl border border-line border-t-4 border-t-accent bg-surface p-4 text-ink shadow-sm md:p-5; }
 .stat-card { @apply border-t-4 border-t-chart; }
 /* En @layer base para que las utilidades de Tailwind (rounded-none, p-3...) puedan sobrescribirlos */
 @layer base {
   button { @apply min-h-10 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
-  input, select, textarea { @apply min-h-10 w-full rounded-lg border border-line transition hover:border-muted bg-surface px-3 py-2 text-base font-normal text-ink; }
+  input, select, textarea { @apply min-h-10 w-full rounded-lg border border-line transition hover:border-accent bg-surface px-3 py-2 text-base font-normal text-ink; }
 }
-.btn-primary { @apply bg-ink text-surface hover:opacity-90; }
-.btn-secondary { @apply border border-line bg-surface text-ink hover:bg-page; }
+.btn-primary { @apply bg-accent text-accent-ink hover:brightness-90; }
+.btn-secondary { @apply border-2 border-accent bg-surface text-ink hover:bg-accent/15; }
 .btn-danger { @apply border border-danger/40 bg-surface text-danger hover:bg-danger/10; }
 .nav-tab { @apply flex items-center justify-center gap-2 text-muted hover:text-ink; }
-.page-title { @apply border-l-4 border-accent pl-3 text-xl font-semibold text-page-ink; }
+.page-title { @apply border-l-8 border-accent pl-3 text-xl font-semibold text-page-ink; }
 .field-label { @apply flex flex-col gap-1 text-sm font-medium; }
 .error { @apply rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger; }

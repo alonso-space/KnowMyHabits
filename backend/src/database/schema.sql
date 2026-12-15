@@ -25,6 +25,22 @@ CREATE TABLE IF NOT EXISTS users (
         ON DELETE RESTRICT
 );
 
+-- NULL = cuenta activa; con fecha = baneada desde entonces
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
+
+-- Quién baneó: un baneo del propietario solo lo levanta él
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_by INTEGER REFERENCES users (id_user) ON DELETE SET NULL;
+
+-- Solo puede existir un propietario. El índice es único sobre una constante, así que una segunda fila owner choca.
+-- El id del rol se resuelve aquí porque un índice parcial no admite subconsultas
+DO $$
+BEGIN
+    EXECUTE format(
+        'CREATE UNIQUE INDEX IF NOT EXISTS users_single_owner_idx ON users ((1)) WHERE role_id = %s',
+        (SELECT id_role FROM roles WHERE role_name = 'owner')
+    );
+END $$;
+
 CREATE TABLE IF NOT EXISTS workouts (
     id_workout INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INTEGER NOT NULL,

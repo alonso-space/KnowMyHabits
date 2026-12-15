@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseBodyProfileInput, parseFoodInput, parseMealInput, parsePresetApplyInput, parsePresetInput, parseWeightLogInput } from "./validators.ts";
+import { parseBodyProfileInput, parseFoodInput, parseMealInput, parsePresetApplyInput, parsePresetInput, parseRoleInput, parseWeightLogInput } from "./validators.ts";
 
 const food = { name: "Yogurt", serving_size: 125, serving_unit: "g", calories: 90, protein_g: 4.5 };
 
@@ -65,4 +65,19 @@ test("aplicar un preset pide una fecha válida", () => {
   assert.equal(parsePresetApplyInput({ meal_date: "2026-12-08" }), "2026-12-08");
   assert.throws(() => parsePresetApplyInput({ meal_date: "2026-02-31" }), { status: 400 });
   assert.throws(() => parsePresetApplyInput({}), { status: 400 });
+});
+
+test("el rol asignable es admin o member: owner no se puede asignar", () => {
+  assert.deepEqual(parseRoleInput({ role: "admin", trusted: true }), { role: "admin", trusted: true });
+  assert.deepEqual(parseRoleInput({ role: "admin" }), { role: "admin", trusted: false });
+  assert.throws(() => parseRoleInput({ role: "owner" }), { status: 400 });
+  assert.throws(() => parseRoleInput({ role: "ADMIN" }), { status: 400 });
+  assert.throws(() => parseRoleInput({}), { status: 400 });
+  assert.throws(() => parseRoleInput(["admin"]), { status: 400 });
+  assert.throws(() => parseRoleInput(null), { status: 400 });
+});
+
+test("trusted solo vale en admins y debe ser booleano", () => {
+  assert.deepEqual(parseRoleInput({ role: "member", trusted: true }), { role: "member", trusted: false });
+  assert.throws(() => parseRoleInput({ role: "admin", trusted: "true" }), { status: 400 });
 });

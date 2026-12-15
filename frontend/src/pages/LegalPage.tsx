@@ -1,5 +1,5 @@
 // Si cambias algo de esto, actualiza también LAST_UPDATE
-const LAST_UPDATE = '10 de diciembre de 2026'
+const LAST_UPDATE = '15 de diciembre de 2026'
 const REPO_URL = 'https://github.com/alonso-space/KnowMyHabits'
 
 const PRIVACY = [
@@ -22,6 +22,7 @@ const PRIVACY = [
     title: 'Quién puede verlos',
     items: [
       'Las demás cuentas no pueden ver los tuyos.',
+      'El propietario y los administradores ven la lista de cuentas: nombre de usuario, rol, fecha de registro y si está suspendida. No ven lo que registras.',
       'Quien administra el servidor donde está instalada la app tiene acceso técnico a la base de datos, igual que a sus copias de seguridad.',
     ],
   },
@@ -45,7 +46,9 @@ const PRIVACY = [
     items: [
       'Ver y descargar tus datos: Ajustes → Mis datos → Descargar mis datos.',
       'Corregir o borrar registros sueltos: desde cada sección de la app, según lo que permita cada una.',
+      'Llevarlos a otra instalación: Ajustes → Importar datos acepta el archivo descargado y reemplaza lo que haya en la cuenta.',
       'Borrarlos: Ajustes → Mis datos → Borrar mi cuenta.',
+      'Si tu cuenta está suspendida, puedes seguir iniciando sesión para descargar tus datos o borrarla.',
     ],
   },
 ] as const
@@ -66,7 +69,7 @@ const TERMS = [
     title: 'Tu cuenta',
     items: [
       'Eres responsable de tu contraseña. No hay recuperación: si la pierdes, pierdes el acceso.',
-      'No intentes acceder a datos de otras personas, vulnerar la app ni saturarla. El administrador puede eliminar las cuentas que lo hagan.',
+      'No intentes acceder a datos de otras personas, vulnerar la app ni saturarla. El propietario y los administradores pueden suspender o eliminar las cuentas que lo hagan.',
       'La app está pensada para personas mayores de edad.',
     ],
   },

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
-import { daysAgo } from '../lib/dates'
+import DataSection from '../components/DataSection'
 import { DEFAULT_COLORS, applyAppearance, currentColor, loadAppearance, saveAppearance } from '../lib/appearance'
 import type { Appearance, ColorKey, Theme } from '../lib/appearance'
 
@@ -13,68 +13,105 @@ const THEMES: { id: Theme, label: string }[] = [
 
 const COLOR_FIELDS: { key: ColorKey, label: string, hint: string, variable: string }[] = [
   { key: 'chart', label: 'Gráficos', hint: 'Barras de todas las gráficas', variable: '--color-chart' },
-  { key: 'accent', label: 'Acento', hint: 'Pestaña activa, títulos y foco', variable: '--color-accent' },
+  { key: 'accent', label: 'Acento', hint: 'Botones, pestañas, bordes y foco', variable: '--color-accent' },
   { key: 'page', label: 'Fondo', hint: 'Fondo de la página', variable: '--color-page' },
   { key: 'surface', label: 'Contenedores', hint: 'Tarjetas, casillas y encabezado', variable: '--color-surface' },
 ]
 
-function DataSection({ onAccountDeleted }: { onAccountDeleted: () => void }) {
-  const [confirming, setConfirming] = useState(false)
-  const [password, setPassword] = useState('')
+function PasswordSection() {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  async function exportData() {
-    setError('')
-    try {
-      const data = await api<unknown>('/account/export')
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-      link.download = `kmh-datos-${daysAgo(0)}.json`
-      link.click()
-      URL.revokeObjectURL(link.href)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron descargar tus datos')
-    }
-  }
-
-  async function deleteAccount(event: FormEvent) {
+  async function changePassword(event: FormEvent) {
     event.preventDefault()
     setError('')
+    setSaved(false)
+    if (newPassword !== confirmation) {
+      setError('Las contraseñas nuevas no coinciden')
+      return
+    }
     setBusy(true)
     try {
-      await api('/account', { method: 'DELETE', body: JSON.stringify({ password }) })
-      onAccountDeleted()
+      await api('/account/password', { method: 'PUT', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmation('')
+      setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo borrar la cuenta')
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña')
+    } finally {
       setBusy(false)
     }
   }
 
   return (
     <section className="panel space-y-4">
-      <h3 className="text-lg font-semibold">Mis datos</h3>
-      <div className="space-y-2">
-        <button className="btn-secondary" onClick={exportData}>Descargar mis datos</button>
-        <p className="text-xs text-muted">Un archivo JSON con todo lo que has registrado (incluidas las fotos de tus alimentos), sin tu contraseña.</p>
-      </div>
-      {error && <p className="error">{error}</p>}
-      {!confirming && <button className="btn-danger" onClick={() => setConfirming(true)}>Borrar mi cuenta…</button>}
-      {confirming && (
-        <form onSubmit={deleteAccount} className="space-y-3">
-          <p className="max-w-prose text-sm">Se borrarán tu cuenta y todos tus datos de forma permanente; no se puede deshacer. Si quieres conservarlos, descárgalos antes.</p>
-          <label className="field-label">Tu contraseña para confirmar<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-danger" disabled={busy}>{busy ? 'Borrando…' : 'Borrar definitivamente'}</button>
-            <button type="button" className="btn-secondary" onClick={() => { setConfirming(false); setPassword(''); setError('') }}>Cancelar</button>
-          </div>
-        </form>
-      )}
+      <h3 className="text-lg font-semibold">Contraseña</h3>
+      <form onSubmit={changePassword} className="space-y-3">
+        <label className="field-label">Contraseña actual<input type="password" autoComplete="current-password" required maxLength={128} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} /></label>
+        <label className="field-label">Contraseña nueva<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
+        <label className="field-label">Repite la contraseña nueva<input type="password" autoComplete="new-password" required maxLength={128} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} /></label>
+        {error && <p className="error">{error}</p>}
+        {saved && <p role="status" className="text-sm">Contraseña cambiada. Se cerró la sesión en tus otros dispositivos.</p>}
+        <button className="btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Cambiar contraseña'}</button>
+      </form>
     </section>
   )
 }
 
-function SettingsPage({ onAccountDeleted }: { onAccountDeleted: () => void }) {
+const MAX_IMPORT_BYTES = 19 * 1024 * 1024
+
+function ImportSection() {
+  const [file, setFile] = useState<File | null>(null)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function importData(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    setError('')
+    setDone(false)
+    if (!file || file.size > MAX_IMPORT_BYTES) {
+      setError('Elige un archivo de hasta 19 MB')
+      return
+    }
+    setBusy(true)
+    try {
+      const data: unknown = JSON.parse(await file.text())
+      await api('/account/import', { method: 'POST', body: JSON.stringify({ password, data }) })
+      form.reset()
+      setFile(null)
+      setPassword('')
+      setDone(true)
+    } catch (err) {
+      setError(err instanceof SyntaxError ? 'El archivo no es un JSON válido' : err instanceof Error ? err.message : 'No se pudo importar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel space-y-4">
+      <h3 className="text-lg font-semibold">Importar datos</h3>
+      <p className="max-w-prose text-sm">Carga un archivo descargado desde KnowMyHabits. <strong>Reemplaza todo lo que tienes registrado en esta cuenta</strong> y no se puede deshacer: descarga antes una copia de lo actual.</p>
+      <form onSubmit={importData} className="space-y-3">
+        <label className="field-label">Archivo<input type="file" accept=".json,application/json" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <label className="field-label">Tu contraseña para confirmar<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        {error && <p className="error">{error}</p>}
+        {done && <p role="status" className="text-sm">Datos importados.</p>}
+        <button className="btn-danger" disabled={busy}>{busy ? 'Importando…' : 'Reemplazar mis datos'}</button>
+      </form>
+    </section>
+  )
+}
+
+function SettingsPage({ isOwner, onAccountDeleted }: { isOwner: boolean, onAccountDeleted: () => void }) {
   const [appearance, setAppearance] = useState<Appearance>(loadAppearance)
 
   function update(next: Appearance) {
@@ -109,7 +146,9 @@ function SettingsPage({ onAccountDeleted }: { onAccountDeleted: () => void }) {
         <button className="btn-secondary" onClick={() => update({ ...appearance, colors: { chart: null, accent: null, page: null, surface: null } })}>Restablecer colores</button>
         <p className="text-xs text-muted">Se guardan solo en este navegador. El texto y las líneas se ajustan solos para que se lean.</p>
       </section>
-      <DataSection onAccountDeleted={onAccountDeleted} />
+      <PasswordSection />
+      <ImportSection />
+      <DataSection isOwner={isOwner} onAccountDeleted={onAccountDeleted} />
     </div>
   )
 }
