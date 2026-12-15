@@ -58,7 +58,9 @@ Notes:
 
 ## Development without Docker
 
-Run PostgreSQL separately and configure `.env`. `.env.example` is set up for Docker (`DB_HOST=db`); without Docker use `DB_HOST=localhost`. Then in `backend/` install dependencies and run `npm run dev` (the API creates the schema and the owner on startup). In another terminal, in `frontend/`, run `npm install` and `npm run dev`. Vite proxies API paths to `localhost:3000`.
+Run PostgreSQL separately and configure `.env`. `.env.example` is set up for Docker (`DB_HOST=db`); without Docker use `DB_HOST=localhost`. Then in `backend/` install dependencies and run `npm run dev` (the API creates the schema and the owner on startup). In another terminal, in `frontend/`, run `npm install` and `npm run dev`. Vite proxies API paths to `localhost:APP_PORT` (read from the root `.env`).
+
+On Android, the Termux section of the manual walks through the whole setup (Postgres, `.env`, API and Vite) with no Termux-specific code, so the Docker setup is unaffected.
 
 Backend checks, from `backend/`: `npx tsc` for types and `npm test` for the tests.
 

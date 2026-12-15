@@ -10,6 +10,7 @@ const COLOR_KEYS: ColorKey[] = ['chart', 'accent', 'page', 'surface']
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i
 const DARK_INK = '#0f172a'
 const LIGHT_INK = '#e6edf0'
+const MIN_WHITE_CONTRAST = 3.5
 const EMPTY_COLORS: Appearance['colors'] = { chart: null, accent: null, page: null, surface: null }
 
 // Cada color personalizado pisa su variable CSS; fondo y contenedores además fijan el color del texto que va encima
@@ -40,13 +41,16 @@ function inkFor(hex: string): string {
   return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? DARK_INK : LIGHT_INK
 }
 
-// El acento se usa de fondo en botones: se elige negro o blanco según cuál dé más contraste (fórmula WCAG)
+// El acento es el fondo de los botones y de la pestaña activa. Se prefiere texto blanco mientras dé al menos 3,5:1 de contraste:
+// sobre el rojo por defecto da 4:1 y se lee mejor que el negro, aunque este dé más (5,25:1). Con acentos claros
+// (amarillo, naranja, verde...) el blanco se queda corto y se pasa a negro
 function accentInkFor(hex: string): string {
   const [red, green, blue] = [1, 3, 5].map((start) => {
     const channel = parseInt(hex.slice(start, start + 2), 16) / 255
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? '#000000' : '#ffffff'
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  return 1.05 / (luminance + 0.05) >= MIN_WHITE_CONTRAST ? '#ffffff' : '#000000'
 }
 
 export function applyAppearance({ theme, colors }: Appearance): void {

@@ -60,7 +60,7 @@ async function startServer(): Promise<void> {
   try {
     await initializeDatabase();
     app.listen(settings.appPort, () => {
-      console.log(`KnowMyHabits API listening on port ${settings.appPort}`);
+      console.log(`KnowMyHabits API listening on https://localhost:${settings.appPort}`);
     });
   } catch (error) {
     console.error("No se pudo iniciar KnowMyHabits:", error instanceof Error ? error.message : error);

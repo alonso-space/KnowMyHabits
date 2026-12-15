@@ -307,6 +307,173 @@ export const sections: Section[] = [
     ],
   },
   {
+    id: 'termux',
+    title: 'Instalar en Termux (Android)',
+    blocks: [
+      {
+        type: 'text',
+        text: 'Sirve para probar o desarrollar KnowMyHabits en un teléfono Android, sin Docker: Postgres, la API y Vite corren dentro de Termux. Es el mismo flujo de «Desarrollo sin Docker» del README; no hay código específico de Termux, así que el despliegue con Docker no cambia.',
+      },
+      {
+        type: 'note',
+        tone: 'warning',
+        text: 'Instala Termux desde F-Droid o desde las releases de GitHub. La versión de Google Play está abandonada y sus paquetes ya no se actualizan.',
+      },
+      {
+        type: 'steps',
+        items: [
+          {
+            text: 'Actualiza los paquetes e instala lo necesario. `nodejs` incluye npm y debe ser la versión 22.18 o superior.',
+            code: 'pkg update && pkg upgrade\npkg install git nodejs postgresql nano\nnode -v',
+          },
+          {
+            text: 'Clona el repositorio dentro de Termux. No copies `node_modules` desde el PC: trae binarios de otra plataforma y fallan en Android.',
+            code: 'git clone https://github.com/alonso-space/KnowMyHabits.git\ncd KnowMyHabits',
+          },
+          {
+            text: 'Crea el clúster de Postgres. Con `--auth-host=scram-sha-256`, toda conexión por red (también la de otras apps del teléfono) exige contraseña; el socket local de Termux no la pide.',
+            code: 'mkdir -p $PREFIX/var/lib/postgresql\ninitdb --auth-local=trust --auth-host=scram-sha-256 $PREFIX/var/lib/postgresql',
+          },
+          {
+            text: 'Arranca Postgres.',
+            code: 'pg_ctl -D $PREFIX/var/lib/postgresql -l $PREFIX/var/lib/postgresql/server.log start',
+          },
+          {
+            text: 'Crea el usuario de la app, sin permisos de superusuario, y su base. `createuser` te pide la contraseña dos veces: es la que irá en `DB_PASSWORD`.',
+            code: 'createuser --pwprompt kmh\ncreatedb --owner kmh kmh_db',
+          },
+          {
+            text: 'Comprueba que este Postgres tenga la extensión `citext`, que usa el esquema. Debe imprimir `citext`.',
+            code: 'psql kmh_db -tA -c "SELECT name FROM pg_available_extensions WHERE name = \'citext\'"',
+          },
+          {
+            text: 'Crea el `.env` y genera el secreto de sesión (se pega en `SESSION_SECRET`).',
+            code: 'cp .env.example .env\nnode -p "require(\'crypto\').randomBytes(32).toString(\'hex\')"',
+          },
+          {
+            text: 'Edita el `.env` con `nano .env` (Ctrl+O guarda, Ctrl+X sale) y deja estos valores:',
+          },
+        ],
+      },
+      {
+        type: 'table',
+        head: ['Variable', 'Valor en Termux'],
+        rows: [
+          ['`DB_HOST`', '`localhost` (el `.env.example` trae `db`, que solo existe en Docker)'],
+          ['`DB_PORT`', '`5432`'],
+          ['`DB_USER`', '`kmh`'],
+          ['`DB_PASSWORD`', 'la contraseña que pusiste en `createuser`'],
+          ['`DB_DATABASE`', '`kmh_db`'],
+          ['`APP_PORT`', '`3000`'],
+          ['`SESSION_SECRET`', 'el valor generado en el paso anterior'],
+          ['`COOKIE_SECURE`', '`true` (déjalo así: el proxy de Vite lo adapta)'],
+          ['`OWNER_USER` y `OWNER_PASSWORD`', 'tu cuenta de propietario (contraseña de 8 a 128 caracteres)'],
+        ],
+      },
+      {
+        type: 'steps',
+        items: [
+          {
+            text: 'Instala las dependencias y arranca la API. Debe terminar en «KnowMyHabits API listening on port 3000»; en el primer arranque crea el esquema y al propietario.',
+            code: 'cd backend\nnpm ci\nnpm run dev',
+          },
+          {
+            text: 'Abre una segunda sesión de Termux (desliza desde el borde izquierdo y pulsa «New session») y comprueba la API. Debe responder `{"status":"ok"}`.',
+            code: 'curl localhost:3000/health',
+          },
+          {
+            text: 'En esa misma sesión, levanta el frontend.',
+            code: 'cd ~/KnowMyHabits/frontend\nnpm ci\nnpm run dev',
+          },
+          {
+            text: 'Abre `http://localhost:5173` en el navegador del teléfono e inicia sesión con `OWNER_USER` y `OWNER_PASSWORD`.',
+          },
+        ],
+      },
+      {
+        type: 'note',
+        tone: 'tip',
+        text: 'Entra siempre por el puerto 5173 (Vite), no por el 3000: el proxy de desarrollo adapta la cookie de sesión para que funcione por HTTP con `COOKIE_SECURE=true`.',
+      },
+      {
+        type: 'text',
+        text: 'Cada vez que abras Termux hay que arrancar Postgres, la API y el frontend de nuevo:',
+      },
+      {
+        type: 'commands',
+        items: [
+          {
+            description: 'Arrancar Postgres',
+            command: 'pg_ctl -D $PREFIX/var/lib/postgresql -l $PREFIX/var/lib/postgresql/server.log start',
+          },
+          {
+            description: 'Ver si Postgres corre',
+            command: 'pg_ctl -D $PREFIX/var/lib/postgresql status',
+          },
+          {
+            description: 'Detener Postgres',
+            command: 'pg_ctl -D $PREFIX/var/lib/postgresql stop',
+          },
+          {
+            description: 'Copia de seguridad (antes, una vez: `termux-setup-storage`)',
+            command: 'pg_dump -h localhost -U kmh kmh_db > ~/storage/downloads/kmh-backup.sql',
+          },
+        ],
+      },
+      {
+        type: 'note',
+        tone: 'tip',
+        text: 'Android puede cerrar Termux en segundo plano y con él Postgres y la API. Pulsa «Acquire wakelock» en la notificación de Termux y quita la optimización de batería para la app. Los datos viven dentro de Termux: si la desinstalas, se pierden, así que guarda copias de seguridad fuera.',
+      },
+      {
+        type: 'note',
+        tone: 'warning',
+        text: 'La API escucha en todas las interfaces del teléfono, así que en una red Wi-Fi ajena otros dispositivos podrían alcanzar el puerto 3000. Úsalo en redes de confianza o con datos móviles, y detén la API cuando no la uses. Es una instalación para pruebas y desarrollo: para dejarlo siempre disponible usa Docker en un PC o servidor.',
+      },
+      {
+        type: 'problems',
+        items: [
+          {
+            symptom: 'Node dice `Unknown file extension ".ts"`',
+            fix: 'Tu Node es anterior a 22.18, que es la primera versión que ejecuta TypeScript sin flags. Comprueba `node -v` y actualiza con `pkg upgrade nodejs` (el paquete `nodejs`, no `nodejs-lts` si este trae una versión vieja).',
+          },
+          {
+            symptom: 'Vite falla al arrancar con «failed to load config» o «Cannot find native binding»',
+            fix: 'Las dependencias se instalaron en otra plataforma (por ejemplo, copiaste `node_modules` desde el PC). Bórralas e instálalas dentro de Termux: `rm -rf node_modules && npm ci`.',
+          },
+          {
+            symptom: 'Vite dice «APP_PORT debe ser un puerto válido»',
+            fix: 'Falta `APP_PORT` en el `.env` de la raíz del repositorio (no en `frontend/`). Cópialo de `.env.example`.',
+          },
+          {
+            symptom: 'La API dice «Falta la variable …»',
+            fix: 'El `.env` está incompleto. La API exige `APP_PORT`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` y `SESSION_SECRET`; compara con `.env.example`.',
+          },
+          {
+            symptom: 'La API falla con `ECONNREFUSED` al conectar con la base',
+            fix: 'Postgres no está arrancado. Usa el comando de arranque de arriba y revisa `$PREFIX/var/lib/postgresql/server.log`.',
+          },
+          {
+            symptom: 'La API dice «password authentication failed for user "kmh"»',
+            fix: '`DB_PASSWORD` no coincide con la de `createuser`. Cámbiala sin dejarla en el historial: `psql postgres` y, dentro, `\\password kmh`.',
+          },
+          {
+            symptom: 'El esquema falla con «extension "citext" is not available»',
+            fix: 'Este Postgres no trae `citext` y la app lo necesita. Actualiza con `pkg upgrade` y repite la comprobación del paso 6.',
+          },
+          {
+            symptom: '`pg_ctl` dice que ya hay otro servidor o que existe `postmaster.pid`',
+            fix: 'Termux se cerró sin detener Postgres. Si `pg_ctl ... status` dice que no corre, borra `$PREFIX/var/lib/postgresql/postmaster.pid` y arranca de nuevo.',
+          },
+          {
+            symptom: 'Inicio sesión pero la sesión no se mantiene',
+            fix: 'Entraste por `http://localhost:3000` en vez de `http://localhost:5173`. Solo el proxy de Vite adapta la cookie.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'config',
     title: 'Variables del .env',
     blocks: [
