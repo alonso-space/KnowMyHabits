@@ -2,6 +2,8 @@ import { HttpError } from "./httpError.ts";
 import { parseImageBody } from "./images.ts";
 import type { ImageUpload } from "./images.ts";
 import {
+  assertGoalAllowed,
+  parseBodyGoalInput,
   parseBodyProfileInput,
   parseFoodInput,
   parsePresetApplyInput,
@@ -26,7 +28,7 @@ export type ImportData = {
   food_images: (ImageUpload & { food_id: number })[];
   meals: { old_id: number; meal_date: string; name: string }[];
   meal_entries: { meal_id: number; food_id: number | null; meal_date: string; name: string; servings: number; calories: number; protein_g: number }[];
-  body_profile: BodyProfileInput | null;
+  body_profile: (BodyProfileInput & { goal_weight_kg: number | null; goal_rate_kg_week: number | null }) | null;
   weight_logs: WeightLogInput[];
   meal_presets: { old_id: number; name: string }[];
   meal_preset_items: { preset_id: number; food_id: number; servings: number }[];
@@ -85,6 +87,23 @@ function checkReferences(ids: number[], references: number[], field: string): vo
   if (references.some((id) => !known.has(id))) invalid(`${field} apunta a una fila que no existe.`);
 }
 
+// Los archivos anteriores al objetivo de peso no traen esos campos
+function parseBodyProfile(value: unknown): NonNullable<ImportData["body_profile"]> {
+  const row = toObject(value, "body_profile");
+  try {
+    const profile = parseBodyProfileInput(row);
+    if ((row.goal_weight_kg ?? null) === null && (row.goal_rate_kg_week ?? null) === null) {
+      return { ...profile, goal_weight_kg: null, goal_rate_kg_week: null };
+    }
+    const goal = parseBodyGoalInput({ target_weight_kg: row.goal_weight_kg, weekly_rate_kg: row.goal_rate_kg_week });
+    assertGoalAllowed(goal, profile);
+    return { ...profile, goal_weight_kg: goal.target_weight_kg, goal_rate_kg_week: goal.weekly_rate_kg };
+  } catch (error) {
+    if (error instanceof HttpError) invalid(`body_profile: ${error.message}`);
+    throw error;
+  }
+}
+
 // Del archivo solo se toman datos de hábitos: el usuario, el rol y la contraseña nunca se leen
 export function parseImportData(value: unknown): ImportData {
   const file = toObject(value, "el contenido");
@@ -118,7 +137,7 @@ export function parseImportData(value: unknown): ImportData {
       calories: Math.round(toNumber(row.calories, 0, 100_000)),
       protein_g: toNumber(row.protein_g, 0, 99_999),
     })),
-    body_profile: file.body_profile === null ? null : parseBodyProfileInput(file.body_profile),
+    body_profile: file.body_profile === null ? null : parseBodyProfile(file.body_profile),
     weight_logs: parseList(file, "weight_logs", parseWeightLogInput),
     meal_presets: parseList(file, "meal_presets", (row) => ({ old_id: toId(row.id_meal_preset), name: toName(row.name, 60) })),
     meal_preset_items: parseList(file, "meal_preset_items", (row) => ({

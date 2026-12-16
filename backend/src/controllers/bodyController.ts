@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import bodyService from "../services/bodyService.ts";
 import { HttpError } from "../utils/httpError.ts";
 import { currentUserId } from "../utils/session.ts";
-import { parseBodyProfileInput, parseFromDate, parseId, parseWeightLogInput } from "../utils/validators.ts";
+import { parseBodyGoalInput, parseBodyProfileInput, parseFromDate, parseId, parseWeightLogInput } from "../utils/validators.ts";
 
 async function summary(req: Request, res: Response): Promise<void> {
   res.json(await bodyService.getSummary(currentUserId(req)));
@@ -11,6 +11,16 @@ async function summary(req: Request, res: Response): Promise<void> {
 async function saveProfile(req: Request, res: Response): Promise<void> {
   const input = parseBodyProfileInput(req.body);
   res.json(await bodyService.saveProfile(currentUserId(req), input));
+}
+
+async function saveGoal(req: Request, res: Response): Promise<void> {
+  const input = parseBodyGoalInput(req.body);
+  res.json(await bodyService.saveGoal(currentUserId(req), input));
+}
+
+async function removeGoal(req: Request, res: Response): Promise<void> {
+  await bodyService.removeGoal(currentUserId(req));
+  res.status(204).end();
 }
 
 async function saveWeight(req: Request, res: Response): Promise<void> {
@@ -30,4 +40,4 @@ async function removeWeight(req: Request, res: Response): Promise<void> {
   res.status(204).end();
 }
 
-export default { summary, saveProfile, saveWeight, weightStats, removeWeight };
+export default { summary, saveProfile, saveGoal, removeGoal, saveWeight, weightStats, removeWeight };

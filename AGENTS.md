@@ -42,6 +42,7 @@ Guía para agentes de IA que trabajen en este repositorio.
 - Los cambios van en `schema.sql` y deben poder ejecutarse más de una vez sin romper (`IF NOT EXISTS`, `ON CONFLICT DO NOTHING`).
 - Los nombres de columnas son iguales en SQL, en el código y en el JSON de la API.
 - Tablas en plural y `snake_case`.
+- Un nutriente opcional (el que la etiqueta chilena no obliga a declarar) guarda `NULL` para «no declarado»: el 0 es un dato real.
 - Consultas siempre parametrizadas (`$1`, `$2`...). Nunca concatenar valores dentro del SQL.
 - Las restricciones (`CHECK`, `UNIQUE`, claves foráneas) viven en la base; la validación en Express no las reemplaza, las complementa.
 - `backend/bootstrap.ts` aplica `schema.sql` y crea el propietario si no hay usuarios. La API lo ejecuta al arrancar, por eso `schema.sql` debe poder repetirse sin romper; también se puede lanzar a mano con `node bootstrap.ts`.

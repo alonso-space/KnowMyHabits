@@ -121,6 +121,15 @@ CREATE TABLE IF NOT EXISTS foods (
 
 CREATE INDEX IF NOT EXISTS foods_user_name_idx ON foods (user_id, name);
 
+-- Nutrientes que la etiqueta chilena no obliga a declarar: NULL es «no declarado», que no es lo mismo que 0.
+-- El alcohol de azúcar es solo informativo: no se suma a los hidratos de carbono ni a las calorías
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS monounsaturated_fat_g NUMERIC(6,1) CHECK (monounsaturated_fat_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS polyunsaturated_fat_g NUMERIC(6,1) CHECK (polyunsaturated_fat_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS trans_fat_g NUMERIC(6,1) CHECK (trans_fat_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS cholesterol_mg NUMERIC(6,1) CHECK (cholesterol_mg >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS fiber_g NUMERIC(6,1) CHECK (fiber_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS sugar_alcohols_g NUMERIC(6,1) CHECK (sugar_alcohols_g >= 0);
+
 -- La foto va en la base (unos 100 KB, ya reducida por el frontend): entra en el mismo respaldo y se
 -- borra sola con el alimento. Tabla aparte para que listar alimentos no cargue los bytes
 CREATE TABLE IF NOT EXISTS food_images (
@@ -204,6 +213,10 @@ CREATE TABLE IF NOT EXISTS body_profiles (
         REFERENCES users(id_user)
         ON DELETE CASCADE
 );
+
+-- Objetivo de peso: ambos NULL = sin objetivo; el ritmo se elige entre los que el código considera seguros
+ALTER TABLE body_profiles ADD COLUMN IF NOT EXISTS goal_weight_kg NUMERIC(4, 1) CHECK (goal_weight_kg BETWEEN 20 AND 400);
+ALTER TABLE body_profiles ADD COLUMN IF NOT EXISTS goal_rate_kg_week NUMERIC(3, 2) CHECK (goal_rate_kg_week IN (0.25, 0.5));
 
 CREATE TABLE IF NOT EXISTS weight_logs (
     id_weight_log INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

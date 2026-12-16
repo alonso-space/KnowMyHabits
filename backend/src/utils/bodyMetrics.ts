@@ -28,3 +28,44 @@ export function calcMaintenanceCalories(input: { weight_kg: number; height_cm: n
   const base = 10 * input.weight_kg + 6.25 * input.height_cm - 5 * input.age + (input.sex === "male" ? 5 : -161);
   return Math.round(base * ACTIVITY_FACTORS[input.activity_level]);
 }
+
+// Un kilo de grasa corporal equivale a unas 7700 kcal: valor de referencia, no una medida exacta
+const KCAL_PER_KG = 7700;
+// Ritmos permitidos en kg por semana: lentos y sostenibles
+export const GOAL_RATES = [0.25, 0.5] as const;
+export const MIN_GOAL_BMI = 18.5;
+// Por debajo de esto no se recomienda comer sin supervisión de un profesional
+const MIN_CALORIES: Record<Sex, number> = { male: 1500, female: 1200 };
+const MAX_DEFICIT_SHARE = 0.25;
+// Más cerca que esto del objetivo ya se considera alcanzado: el peso diario varía más que eso
+const REACHED_TOLERANCE_KG = 0.3;
+
+export type GoalType = "lose" | "gain" | "maintain";
+export type GoalPlan = {
+  type: GoalType;
+  // Negativo en déficit, positivo en superávit
+  daily_adjustment: number;
+  target_calories: number;
+  // Verdadero si hubo que recortar el déficit por seguridad
+  limited: boolean;
+  weeks: number | null;
+};
+
+export function calcGoalPlan(input: { maintenance_calories: number; sex: Sex; weight_kg: number; target_weight_kg: number; weekly_rate_kg: number }): GoalPlan {
+  const { maintenance_calories: maintenance, weekly_rate_kg: rate } = input;
+  const difference = input.target_weight_kg - input.weight_kg;
+  if (Math.abs(difference) < REACHED_TOLERANCE_KG) {
+    return { type: "maintain", daily_adjustment: 0, target_calories: maintenance, limited: false, weeks: 0 };
+  }
+  const wanted = Math.round((rate * KCAL_PER_KG) / 7);
+  if (difference > 0) {
+    const weeks = Math.ceil(difference / rate);
+    return { type: "gain", daily_adjustment: wanted, target_calories: maintenance + wanted, limited: false, weeks };
+  }
+  // Si el mantenimiento ya está bajo el piso, no se recomienda comer menos que eso
+  const floor = Math.min(MIN_CALORIES[input.sex], maintenance);
+  const adjustment = Math.min(wanted, Math.round(maintenance * MAX_DEFICIT_SHARE), maintenance - floor);
+  const realRate = (adjustment * 7) / KCAL_PER_KG;
+  const weeks = adjustment > 0 ? Math.ceil(-difference / realRate) : null;
+  return { type: "lose", daily_adjustment: -adjustment, target_calories: maintenance - adjustment, limited: adjustment < wanted, weeks };
+}

@@ -13,6 +13,8 @@ import RangeSelect from '../components/RangeSelect'
 import StatCard from '../components/StatCard'
 import { useStats } from '../hooks/useStats'
 import { daysAgo, lastDays, shortDay } from '../lib/dates'
+import { describePlan } from '../lib/goal'
+import type { Goal, GoalPlan } from '../lib/goal'
 
 type MealEntry = {
   id_meal_entry: number
@@ -30,6 +32,7 @@ type Meal = {
 }
 const MEAL_NAMES = ['Desayuno', 'Almuerzo', 'Once', 'Cena', 'Colación']
 const newItem = (key: number): MealItemForm => ({ key, foodId: '', servings: '1', name: '', calories: '0', protein: '0' })
+type BodyTarget = { weight_kg: number | null, maintenance_calories: number | null, goal: Goal | null, plan: GoalPlan | null, daily_target_calories: number | null }
 type MealStats = { days: { meal_date: string, calories: number, protein_g: number }[] }
 
 function MealsPage() {
@@ -47,7 +50,7 @@ function MealsPage() {
   const [foodsVersion, setFoodsVersion] = useState(0)
   const [presets, setPresets] = useState<Preset[]>([])
   const [presetsVersion, setPresetsVersion] = useState(0)
-  const [target, setTarget] = useState<number | null>(null)
+  const [body, setBody] = useState<BodyTarget | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const { stats, error: statsError } = useStats<MealStats>('/meals', days, version)
@@ -66,7 +69,7 @@ function MealsPage() {
 
   // La meta es opcional (hace falta el perfil de Cuerpo): si no carga, el gráfico simplemente no la muestra
   useEffect(() => {
-    api<{ maintenance_calories: number | null }>('/body').then((body) => setTarget(body.maintenance_calories)).catch(() => setTarget(null))
+    api<BodyTarget>('/body').then(setBody).catch(() => setBody(null))
   }, [])
 
   function updateItem(key: number, patch: Partial<MealItemForm>) {
@@ -161,6 +164,10 @@ function MealsPage() {
 
   const entries = meals.flatMap((meal) => meal.entries)
   const dayCalories = entries.reduce((sum, entry) => sum + entry.calories, 0)
+  const target = body?.daily_target_calories ?? null
+  const remaining = target === null ? null : target - dayCalories
+  const dayLabel = date === daysAgo(0) ? 'Hoy' : 'Ese día'
+  const gaining = body?.plan?.type === 'gain'
   const dayProtein = Math.round(entries.reduce((sum, entry) => sum + entry.protein_g, 0) * 10) / 10
   const byDate = new Map(stats?.days.map((day) => [day.meal_date, day]))
   const points = lastDays(days).map((day) => ({ label: shortDay(day), value: byDate.get(day)?.calories ?? null }))
@@ -175,12 +182,18 @@ function MealsPage() {
         <RangeSelect value={days} onChange={setDays} />
       </div>
       <section className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Calorías del día" value={`${dayCalories} kcal`} />
+        <StatCard label="Calorías del día" value={target === null ? `${dayCalories} kcal` : `${dayCalories} / ${target} kcal`} />
         <StatCard label="Proteína del día" value={`${dayProtein} g`} />
         <StatCard label="Promedio diario" value={averagePerTrackedDay === null ? '—' : `${averagePerTrackedDay} kcal`} />
         <StatCard label="Días registrados" value={stats ? `${trackedDays} de ${days}` : '—'} />
       </section>
-      <BarChart title="Calorías por día" data={points} color={chartColors.chart} formatValue={(kcal) => `${kcal} kcal`} average={averagePerTrackedDay} averageLabel="Prom. día registrado" target={target} targetLabel="Mantenimiento" />
+      {body?.plan && body.goal && body.weight_kg !== null && body.maintenance_calories !== null && remaining !== null && (
+        <section className="panel space-y-1 text-sm">
+          <p>{describePlan(body.plan, body.goal, body.weight_kg, body.maintenance_calories)}</p>
+          <p className="font-medium">{remaining >= 0 ? `${dayLabel} ${gaining ? 'te faltan' : 'te quedan'} ${remaining} kcal` : `${dayLabel} ${gaining ? 'superaste' : 'te pasaste de'} tu objetivo por ${-remaining} kcal`}.</p>
+        </section>
+      )}
+      <BarChart title="Calorías por día" data={points} color={chartColors.chart} formatValue={(kcal) => `${kcal} kcal`} average={averagePerTrackedDay} averageLabel="Prom. día registrado" target={target} targetLabel={body?.plan ? 'Objetivo' : 'Mantenimiento'} />
       <MealPresets presets={presets} date={date} busy={saving} onApply={applyPreset} onRemove={removePreset} />
       <section ref={formSection} className="panel scroll-mt-20">
         <h2 className="mb-4 text-lg font-semibold">{editingId === null ? 'Registrar comida' : 'Editar comida'}</h2>

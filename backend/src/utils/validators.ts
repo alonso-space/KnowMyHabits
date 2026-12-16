@@ -1,5 +1,5 @@
 import { HttpError } from "./httpError.ts";
-import { ACTIVITY_FACTORS } from "./bodyMetrics.ts";
+import { ACTIVITY_FACTORS, GOAL_RATES, MIN_GOAL_BMI, ageOn, calcBmi } from "./bodyMetrics.ts";
 import type { ActivityLevel, Sex } from "./bodyMetrics.ts";
 import { dayNumber } from "./streakStatus.ts";
 
@@ -186,6 +186,13 @@ export type FoodInput = {
   carbs_g: number;
   sugars_g: number;
   sodium_mg: number;
+  // Opcionales: null es «no declarado» en la etiqueta
+  monounsaturated_fat_g: number | null;
+  polyunsaturated_fat_g: number | null;
+  trans_fat_g: number | null;
+  cholesterol_mg: number | null;
+  fiber_g: number | null;
+  sugar_alcohols_g: number | null;
 };
 
 // Con food_id el servidor calcula calorías y proteína; sin él, el usuario las ingresa a mano
@@ -206,12 +213,20 @@ function parseAmount(value: unknown, field: string, max: number): number {
   return value;
 }
 
+// A diferencia de parseAmount, un valor ausente o null queda en null (no declarado) y no en 0
+function parseOptionalAmount(value: unknown, field: string, max: number): number | null {
+  if (value === undefined || value === null) return null;
+  return parseAmount(value, field, max);
+}
+
 export function parseFoodInput(body: unknown): FoodInput {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
   }
-  const { name, serving_size, serving_unit, servings_per_pack = null, calories, protein_g, fat_g, saturated_fat_g, carbs_g, sugars_g, sodium_mg } =
-    body as Record<string, unknown>;
+  const {
+    name, serving_size, serving_unit, servings_per_pack = null, calories, protein_g, fat_g, saturated_fat_g, carbs_g, sugars_g, sodium_mg,
+    monounsaturated_fat_g, polyunsaturated_fat_g, trans_fat_g, cholesterol_mg, fiber_g, sugar_alcohols_g,
+  } = body as Record<string, unknown>;
   if (typeof serving_size !== "number" || !(serving_size > 0 && serving_size <= 10000)) {
     throw new HttpError(400, "serving_size debe ser un número entre 0 y 10000.");
   }
@@ -236,6 +251,12 @@ export function parseFoodInput(body: unknown): FoodInput {
     carbs_g: parseAmount(carbs_g, "carbs_g", 1000),
     sugars_g: parseAmount(sugars_g, "sugars_g", 1000),
     sodium_mg: parseAmount(sodium_mg, "sodium_mg", 100000),
+    monounsaturated_fat_g: parseOptionalAmount(monounsaturated_fat_g, "monounsaturated_fat_g", 1000),
+    polyunsaturated_fat_g: parseOptionalAmount(polyunsaturated_fat_g, "polyunsaturated_fat_g", 1000),
+    trans_fat_g: parseOptionalAmount(trans_fat_g, "trans_fat_g", 1000),
+    cholesterol_mg: parseOptionalAmount(cholesterol_mg, "cholesterol_mg", 10000),
+    fiber_g: parseOptionalAmount(fiber_g, "fiber_g", 1000),
+    sugar_alcohols_g: parseOptionalAmount(sugar_alcohols_g, "sugar_alcohols_g", 1000),
   };
 }
 
@@ -288,6 +309,8 @@ export function parseDayQuery(value: unknown): string {
 
 export type BodyProfileInput = { height_cm: number; birth_date: string; sex: Sex; activity_level: ActivityLevel };
 
+export type BodyGoalInput = { target_weight_kg: number; weekly_rate_kg: number };
+
 export type WeightLogInput = { weigh_date: string; weight_kg: number };
 
 // El servidor no conoce el día local del usuario: se acepta hasta un día adelante por la zona horaria
@@ -313,6 +336,32 @@ export function parseBodyProfileInput(body: unknown): BodyProfileInput {
     throw new HttpError(400, "activity_level debe ser sedentary, light, moderate o intense.");
   }
   return { height_cm, birth_date, sex, activity_level: activity_level as ActivityLevel };
+}
+
+export function parseBodyGoalInput(body: unknown): BodyGoalInput {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
+  }
+  const { target_weight_kg, weekly_rate_kg } = body as Record<string, unknown>;
+  const rounded = typeof target_weight_kg === "number" ? Math.round(target_weight_kg * 10) / 10 : NaN;
+  if (!(rounded >= 20 && rounded <= 400)) {
+    throw new HttpError(400, "target_weight_kg debe ser un número entre 20 y 400.");
+  }
+  if (typeof weekly_rate_kg !== "number" || !(GOAL_RATES as readonly number[]).includes(weekly_rate_kg)) {
+    throw new HttpError(400, `weekly_rate_kg debe ser ${GOAL_RATES.join(" o ")}.`);
+  }
+  return { target_weight_kg: rounded, weekly_rate_kg };
+}
+
+// Un objetivo solo tiene sentido para un adulto y sin bajar del rango normal de IMC
+export function assertGoalAllowed(goal: BodyGoalInput, profile: { height_cm: number; birth_date: string }): void {
+  if (ageOn(profile.birth_date, new Date().toISOString().slice(0, 10)) < 18) {
+    throw new HttpError(400, "Los objetivos de peso solo están disponibles para mayores de 18 años.");
+  }
+  const bmi = calcBmi(goal.target_weight_kg, profile.height_cm);
+  if (bmi < MIN_GOAL_BMI) {
+    throw new HttpError(400, `Ese peso objetivo equivale a un IMC de ${bmi}, bajo el rango normal (desde ${String(MIN_GOAL_BMI).replace(".", ",")}). Elige un peso mayor.`);
+  }
 }
 
 export function parseWeightLogInput(body: unknown): WeightLogInput {

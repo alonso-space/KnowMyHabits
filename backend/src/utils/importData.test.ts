@@ -39,3 +39,21 @@ test("rechaza referencias a filas que no vienen en el archivo", () => {
   const streak_checkins = [{ streak_id: 7, checkin_date: "2026-12-01" }];
   assert.throws(() => parseImportData({ ...emptyFile, streak_checkins }), /streak_checkins/);
 });
+
+test("el objetivo de peso viaja con el perfil y los archivos antiguos siguen valiendo", () => {
+  const profile = { height_cm: 175, birth_date: "2000-01-01", sex: "male", activity_level: "light" };
+  const withGoal = parseImportData({ ...emptyFile, body_profile: { ...profile, goal_weight_kg: 70, goal_rate_kg_week: 0.5 } });
+  assert.equal(withGoal.body_profile?.goal_weight_kg, 70);
+  const old = parseImportData({ ...emptyFile, body_profile: profile });
+  assert.equal(old.body_profile?.goal_rate_kg_week, null);
+  assert.throws(() => parseImportData({ ...emptyFile, body_profile: { ...profile, goal_weight_kg: 50, goal_rate_kg_week: 0.5 } }), /body_profile/);
+});
+
+test("los alimentos de archivos antiguos entran con los nutrientes opcionales sin declarar", () => {
+  const old = { id_food: 1, name: "Yogurt", serving_size: 125, serving_unit: "g", calories: 90, protein_g: 4.5 };
+  const [oldFood] = parseImportData({ ...emptyFile, foods: [old] }).foods;
+  assert.equal(oldFood.fiber_g, null);
+  const [newFood] = parseImportData({ ...emptyFile, foods: [{ ...old, fiber_g: 3.5, trans_fat_g: 0 }] }).foods;
+  assert.equal(newFood.fiber_g, 3.5);
+  assert.equal(newFood.trans_fat_g, 0);
+});

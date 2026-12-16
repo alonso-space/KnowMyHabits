@@ -9,14 +9,17 @@ export type Food = FoodInput & { id_food: number; has_image: boolean };
 const COLUMNS = `id_food, name, serving_size::float8 AS serving_size, serving_unit,
   servings_per_pack::float8 AS servings_per_pack, calories, protein_g::float8 AS protein_g,
   fat_g::float8 AS fat_g, saturated_fat_g::float8 AS saturated_fat_g, carbs_g::float8 AS carbs_g,
-  sugars_g::float8 AS sugars_g, sodium_mg::float8 AS sodium_mg,
+  sugars_g::float8 AS sugars_g, sodium_mg::float8 AS sodium_mg, monounsaturated_fat_g::float8 AS monounsaturated_fat_g,
+  polyunsaturated_fat_g::float8 AS polyunsaturated_fat_g, trans_fat_g::float8 AS trans_fat_g,
+  cholesterol_mg::float8 AS cholesterol_mg, fiber_g::float8 AS fiber_g, sugar_alcohols_g::float8 AS sugar_alcohols_g,
   EXISTS (SELECT 1 FROM food_images WHERE food_id = id_food) AS has_image`;
 
 async function createFood(id_user: number, input: FoodInput): Promise<Food> {
   const result = await pool.query<Food>(
     `INSERT INTO foods (user_id, name, serving_size, serving_unit, servings_per_pack, calories,
-                        protein_g, fat_g, saturated_fat_g, carbs_g, sugars_g, sodium_mg)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                        protein_g, fat_g, saturated_fat_g, carbs_g, sugars_g, sodium_mg, monounsaturated_fat_g,
+                        polyunsaturated_fat_g, trans_fat_g, cholesterol_mg, fiber_g, sugar_alcohols_g)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING ${COLUMNS}`,
     [
       id_user,
@@ -31,6 +34,12 @@ async function createFood(id_user: number, input: FoodInput): Promise<Food> {
       input.carbs_g,
       input.sugars_g,
       input.sodium_mg,
+      input.monounsaturated_fat_g,
+      input.polyunsaturated_fat_g,
+      input.trans_fat_g,
+      input.cholesterol_mg,
+      input.fiber_g,
+      input.sugar_alcohols_g,
     ],
   );
   return result.rows[0];
@@ -48,7 +57,9 @@ async function listFoods(id_user: number): Promise<Food[]> {
 async function updateFood(id_food: number, id_user: number, input: FoodInput): Promise<Food | null> {
   const result = await pool.query<Food>(
     `UPDATE foods SET name = $3, serving_size = $4, serving_unit = $5, servings_per_pack = $6, calories = $7,
-       protein_g = $8, fat_g = $9, saturated_fat_g = $10, carbs_g = $11, sugars_g = $12, sodium_mg = $13
+       protein_g = $8, fat_g = $9, saturated_fat_g = $10, carbs_g = $11, sugars_g = $12, sodium_mg = $13,
+       monounsaturated_fat_g = $14, polyunsaturated_fat_g = $15, trans_fat_g = $16, cholesterol_mg = $17, fiber_g = $18,
+       sugar_alcohols_g = $19
      WHERE id_food = $1 AND user_id = $2
      RETURNING ${COLUMNS}`,
     [
@@ -65,6 +76,12 @@ async function updateFood(id_food: number, id_user: number, input: FoodInput): P
       input.carbs_g,
       input.sugars_g,
       input.sodium_mg,
+      input.monounsaturated_fat_g,
+      input.polyunsaturated_fat_g,
+      input.trans_fat_g,
+      input.cholesterol_mg,
+      input.fiber_g,
+      input.sugar_alcohols_g,
     ],
   );
   return result.rows.at(0) ?? null;

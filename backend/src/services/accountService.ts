@@ -19,7 +19,10 @@ const SQL = {
   foods: `SELECT id_food, name, serving_size::float8 AS serving_size, serving_unit,
                  servings_per_pack::float8 AS servings_per_pack, calories, protein_g::float8 AS protein_g,
                  fat_g::float8 AS fat_g, saturated_fat_g::float8 AS saturated_fat_g, carbs_g::float8 AS carbs_g,
-                 sugars_g::float8 AS sugars_g, sodium_mg::float8 AS sodium_mg
+                 sugars_g::float8 AS sugars_g, sodium_mg::float8 AS sodium_mg,
+                 monounsaturated_fat_g::float8 AS monounsaturated_fat_g, polyunsaturated_fat_g::float8 AS polyunsaturated_fat_g,
+                 trans_fat_g::float8 AS trans_fat_g, cholesterol_mg::float8 AS cholesterol_mg, fiber_g::float8 AS fiber_g,
+                 sugar_alcohols_g::float8 AS sugar_alcohols_g
           FROM foods WHERE user_id = $1 ORDER BY id_food`,
   foodImages: `SELECT i.food_id, i.content_type, encode(i.data, 'base64') AS data_base64
                FROM food_images i JOIN foods f ON f.id_food = i.food_id
@@ -28,7 +31,7 @@ const SQL = {
   mealEntries: `SELECT id_meal_entry, meal_id, food_id, meal_date, name, servings::float8 AS servings,
                        calories, protein_g::float8 AS protein_g
                 FROM meal_entries WHERE user_id = $1 ORDER BY meal_date, id_meal_entry`,
-  bodyProfile: `SELECT height_cm, birth_date, sex, activity_level FROM body_profiles WHERE user_id = $1`,
+  bodyProfile: `SELECT height_cm, birth_date, sex, activity_level, goal_weight_kg::float8 AS goal_weight_kg, goal_rate_kg_week::float8 AS goal_rate_kg_week FROM body_profiles WHERE user_id = $1`,
   weightLogs: `SELECT id_weight_log, weigh_date, weight_kg::float8 AS weight_kg
                FROM weight_logs WHERE user_id = $1 ORDER BY weigh_date`,
   mealPresets: `SELECT id_meal_preset, name FROM meal_presets WHERE user_id = $1 ORDER BY id_meal_preset`,

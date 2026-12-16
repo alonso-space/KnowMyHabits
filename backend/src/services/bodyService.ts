@@ -1,7 +1,9 @@
 import pool from "../database/pool.ts";
-import { ageOn, bmiCategory, calcBmi, calcMaintenanceCalories } from "../utils/bodyMetrics.ts";
-import type { BmiCategory } from "../utils/bodyMetrics.ts";
-import type { BodyProfileInput, WeightLogInput } from "../utils/validators.ts";
+import { ageOn, bmiCategory, calcBmi, calcGoalPlan, calcMaintenanceCalories } from "../utils/bodyMetrics.ts";
+import type { BmiCategory, GoalPlan } from "../utils/bodyMetrics.ts";
+import { HttpError } from "../utils/httpError.ts";
+import { assertGoalAllowed } from "../utils/validators.ts";
+import type { BodyGoalInput, BodyProfileInput, WeightLogInput } from "../utils/validators.ts";
 
 export type WeightLog = WeightLogInput & { id_weight_log: number };
 
@@ -14,6 +16,10 @@ export type BodySummary = {
   // Categoría y meta de calorías solo para adultos: en menores el IMC se interpreta con percentiles
   bmi_category: BmiCategory | null;
   maintenance_calories: number | null;
+  goal: BodyGoalInput | null;
+  plan: GoalPlan | null;
+  // Lo que se muestra en Comidas: el plan si hay objetivo, y si no el mantenimiento
+  daily_target_calories: number | null;
 };
 
 // Constante fija, sin datos del usuario; el ::float8 convierte el NUMERIC (texto en pg) a número
@@ -29,6 +35,18 @@ async function saveProfile(id_user: number, input: BodyProfileInput): Promise<Bo
     [id_user, input.height_cm, input.birth_date, input.sex, input.activity_level],
   );
   return result.rows[0];
+}
+
+async function saveGoal(id_user: number, goal: BodyGoalInput): Promise<BodyGoalInput> {
+  const profile = await pool.query<{ height_cm: number; birth_date: string }>("SELECT height_cm, birth_date FROM body_profiles WHERE user_id = $1", [id_user]);
+  if (profile.rows.length === 0) throw new HttpError(409, "Completa tu perfil antes de fijar un objetivo.");
+  assertGoalAllowed(goal, profile.rows[0]);
+  await pool.query("UPDATE body_profiles SET goal_weight_kg = $2, goal_rate_kg_week = $3 WHERE user_id = $1", [id_user, goal.target_weight_kg, goal.weekly_rate_kg]);
+  return goal;
+}
+
+async function removeGoal(id_user: number): Promise<void> {
+  await pool.query("UPDATE body_profiles SET goal_weight_kg = NULL, goal_rate_kg_week = NULL WHERE user_id = $1", [id_user]);
 }
 
 // Un peso por fecha: guardar de nuevo la misma fecha lo corrige en vez de duplicarlo
@@ -59,17 +77,19 @@ async function deleteWeightLog(id_weight_log: number, id_user: number): Promise<
 
 // El peso que cuenta es el más reciente, aunque sea anterior al rango que se esté viendo
 async function getSummary(id_user: number): Promise<BodySummary> {
-  const profileResult = await pool.query<BodyProfileInput>(
-    "SELECT height_cm, birth_date, sex, activity_level FROM body_profiles WHERE user_id = $1",
+  const profileResult = await pool.query<BodyProfileInput & { goal_weight_kg: number | null; goal_rate_kg_week: number | null }>(
+    "SELECT height_cm, birth_date, sex, activity_level, goal_weight_kg::float8 AS goal_weight_kg, goal_rate_kg_week::float8 AS goal_rate_kg_week FROM body_profiles WHERE user_id = $1",
     [id_user],
   );
   const weightResult = await pool.query<WeightLog>(
     `SELECT ${WEIGHT_COLUMNS} FROM weight_logs WHERE user_id = $1 ORDER BY weigh_date DESC LIMIT 1`,
     [id_user],
   );
-  const profile = profileResult.rows.at(0) ?? null;
+  const row = profileResult.rows.at(0);
   const weight = weightResult.rows.at(0) ?? null;
-  const summary: BodySummary = { profile, age: null, weigh_date: weight?.weigh_date ?? null, weight_kg: weight?.weight_kg ?? null, bmi: null, bmi_category: null, maintenance_calories: null };
+  const profile: BodyProfileInput | null = row ? { height_cm: row.height_cm, birth_date: row.birth_date, sex: row.sex, activity_level: row.activity_level } : null;
+  const goal = row?.goal_weight_kg != null && row.goal_rate_kg_week != null ? { target_weight_kg: row.goal_weight_kg, weekly_rate_kg: row.goal_rate_kg_week } : null;
+  const summary: BodySummary = { profile, age: null, weigh_date: weight?.weigh_date ?? null, weight_kg: weight?.weight_kg ?? null, bmi: null, bmi_category: null, maintenance_calories: null, goal, plan: null, daily_target_calories: null };
   if (!profile) return summary;
   summary.age = ageOn(profile.birth_date, new Date().toISOString().slice(0, 10));
   if (!weight) return summary;
@@ -77,7 +97,13 @@ async function getSummary(id_user: number): Promise<BodySummary> {
   if (summary.age < 18) return summary;
   summary.bmi_category = bmiCategory(summary.bmi);
   summary.maintenance_calories = calcMaintenanceCalories({ weight_kg: weight.weight_kg, height_cm: profile.height_cm, age: summary.age, sex: profile.sex, activity_level: profile.activity_level });
+  if (!goal) {
+    summary.daily_target_calories = summary.maintenance_calories;
+    return summary;
+  }
+  summary.plan = calcGoalPlan({ maintenance_calories: summary.maintenance_calories, sex: profile.sex, weight_kg: weight.weight_kg, target_weight_kg: goal.target_weight_kg, weekly_rate_kg: goal.weekly_rate_kg });
+  summary.daily_target_calories = summary.plan.target_calories;
   return summary;
 }
 
-export default { saveProfile, saveWeightLog, getWeightStats, deleteWeightLog, getSummary };
+export default { saveProfile, saveGoal, removeGoal, saveWeightLog, getWeightStats, deleteWeightLog, getSummary };
