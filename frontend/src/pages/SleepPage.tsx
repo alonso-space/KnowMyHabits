@@ -32,7 +32,7 @@ function SleepPage() {
   const [logs, setLogs] = useState<SleepLog[]>([])
   const [form, setForm] = useState<SleepForm>(newForm)
   const [editing, setEditing] = useState(false)
-  const [days, setDays] = useState(14)
+  const [days, setDays] = useState(30)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)

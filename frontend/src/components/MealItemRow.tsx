@@ -1,7 +1,12 @@
+import { useState } from 'react'
+import { searchFoods } from '../lib/foods'
 import { withoutLeadingZeros } from '../lib/inputs'
 import type { Food } from './FoodCatalog'
 
 export type MealItemForm = { key: number, foodId: string, servings: string, name: string, calories: string, protein: string }
+
+// Con pocos alimentos el buscador solo estorba
+const SEARCH_FROM = 8
 
 type MealItemRowProps = {
   item: MealItemForm
@@ -14,12 +19,17 @@ type MealItemRowProps = {
 function MealItemRow({ item, foods, canRemove, onChange, onRemove }: MealItemRowProps) {
   // Si el alimento elegido se eliminó, la fila vuelve al ingreso manual
   const food = foods.find((candidate) => String(candidate.id_food) === item.foodId)
+  const [query, setQuery] = useState('')
+  const found = searchFoods(foods, query, 'recent_use')
+  // El alimento elegido siempre aparece, aunque la búsqueda ya no lo incluya
+  const options = food && !found.includes(food) ? [food, ...found] : found
   return (
     <div className="grid gap-3 rounded-lg border border-line p-3 md:grid-cols-2">
-      <label className="field-label">Alimento
+      {foods.length >= SEARCH_FROM && <label className="field-label">Buscar alimento<input type="search" autoComplete="off" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
+      <label className="field-label">Alimento{query.trim() && ` (${found.length} ${found.length === 1 ? 'coincidencia' : 'coincidencias'})`}
         <select value={food ? item.foodId : ''} onChange={(e) => onChange({ foodId: e.target.value })}>
           <option value="">Otro (ingreso manual)</option>
-          {foods.map((candidate) => <option key={candidate.id_food} value={candidate.id_food}>{candidate.name}</option>)}
+          {options.map((candidate) => <option key={candidate.id_food} value={candidate.id_food}>{candidate.name}</option>)}
         </select>
       </label>
       {food ? (

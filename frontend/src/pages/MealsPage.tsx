@@ -47,7 +47,7 @@ function MealsPage() {
   const nextKey = useRef(1)
   const [editingId, setEditingId] = useState<number | null>(null)
   const formSection = useRef<HTMLElement>(null)
-  const [days, setDays] = useState(14)
+  const [days, setDays] = useState(30)
   const [version, setVersion] = useState(0)
   const [foodsVersion, setFoodsVersion] = useState(0)
   const [presets, setPresets] = useState<Preset[]>([])
@@ -63,7 +63,7 @@ function MealsPage() {
 
   useEffect(() => {
     api<Food[]>('/foods').then(setFoods).catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar los alimentos'))
-  }, [foodsVersion])
+  }, [foodsVersion, version])
 
   useEffect(() => {
     api<Preset[]>('/presets').then(setPresets).catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar los presets'))
