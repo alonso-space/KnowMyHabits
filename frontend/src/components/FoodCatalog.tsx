@@ -17,12 +17,36 @@ const NUTRIENTS = [
 ] as const
 type NutrientKey = (typeof NUTRIENTS)[number][0]
 
+// Los que la etiqueta no obliga a declarar: vacío es «no declarado» y se envía como null (no es lo mismo que 0)
+const OPTIONAL_NUTRIENTS = [
+  ['monounsaturated_fat_g', 'Grasas monoinsaturadas (g)'],
+  ['polyunsaturated_fat_g', 'Grasas poliinsaturadas (g)'],
+  ['trans_fat_g', 'Grasas trans (g)'],
+  ['cholesterol_mg', 'Colesterol (mg)'],
+  ['fiber_g', 'Fibra dietética (g)'],
+  ['sugar_alcohols_g', 'Alcoholes de azúcar (g)'],
+] as const
+type OptionalKey = (typeof OPTIONAL_NUTRIENTS)[number][0]
+const EMPTY_OPTIONAL = Object.fromEntries(OPTIONAL_NUTRIENTS.map(([key]) => [key, ''])) as Record<OptionalKey, string>
+
 // El formulario guarda los números como texto: así se puede borrar el campo y no se cuela un 0 delante.
 // Se convierten a número al enviar
-type FoodForm = { name: string, serving_size: string, serving_unit: 'g' | 'ml', servings_per_pack: string, calories: string } & Record<NutrientKey, string>
-export type Food = { id_food: number, name: string, serving_size: number, serving_unit: 'g' | 'ml', servings_per_pack: number | null, calories: number, has_image: boolean } & Record<NutrientKey, number>
+type FoodForm = { name: string, serving_size: string, serving_unit: 'g' | 'ml', servings_per_pack: string, calories: string } & Record<NutrientKey, string> & Record<OptionalKey, string>
+export type Food = { id_food: number, name: string, serving_size: number, serving_unit: 'g' | 'ml', servings_per_pack: number | null, calories: number, has_image: boolean } & Record<NutrientKey, number> & Record<OptionalKey, number | null>
 
-const newForm = (): FoodForm => ({ name: '', serving_size: '100', serving_unit: 'g', servings_per_pack: '', calories: '0', protein_g: '0', fat_g: '0', saturated_fat_g: '0', carbs_g: '0', sugars_g: '0', sodium_mg: '0' })
+const newForm = (): FoodForm => ({ name: '', serving_size: '100', serving_unit: 'g', servings_per_pack: '', calories: '0', protein_g: '0', fat_g: '0', saturated_fat_g: '0', carbs_g: '0', sugars_g: '0', sodium_mg: '0', ...EMPTY_OPTIONAL })
+
+// Línea con los datos de la etiqueta; los opcionales solo aparecen si se declararon
+function nutritionLine(food: Food): string {
+  const detail = (items: [string, number | null][]) => items.filter(([, value]) => value !== null).map(([label, value]) => `${label} ${value} g`).join(', ')
+  return [
+    `Grasa ${food.fat_g} g (${detail([['sat.', food.saturated_fat_g], ['mono.', food.monounsaturated_fat_g], ['poli.', food.polyunsaturated_fat_g], ['trans', food.trans_fat_g]])})`,
+    `Carbohidratos ${food.carbs_g} g (${detail([['azúcares', food.sugars_g], ['alcoholes de azúcar', food.sugar_alcohols_g]])})`,
+    ...(food.fiber_g === null ? [] : [`Fibra ${food.fiber_g} g`]),
+    ...(food.cholesterol_mg === null ? [] : [`Colesterol ${food.cholesterol_mg} mg`]),
+    `Sodio ${food.sodium_mg} mg`,
+  ].join(' · ')
+}
 
 type FoodCatalogProps = { foods: Food[], onChange: () => void }
 
@@ -31,6 +55,7 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
   const [busyImageId, setBusyImageId] = useState<number | null>(null)
   // La URL de la foto no cambia al reemplazarla; este número obliga al navegador a pedirla de nuevo
@@ -45,8 +70,10 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
 
   function edit(food: Food) {
     const nutrients = Object.fromEntries(NUTRIENTS.map(([key]) => [key, String(food[key])])) as Record<NutrientKey, string>
+    const optional = Object.fromEntries(OPTIONAL_NUTRIENTS.map(([key]) => [key, food[key] === null ? '' : String(food[key])])) as Record<OptionalKey, string>
     setEditingId(food.id_food)
-    setForm({ ...nutrients, name: food.name, serving_size: String(food.serving_size), serving_unit: food.serving_unit, servings_per_pack: food.servings_per_pack === null ? '' : String(food.servings_per_pack), calories: String(food.calories) })
+    setMoreOpen(OPTIONAL_NUTRIENTS.some(([key]) => food[key] !== null))
+    setForm({ ...nutrients, ...optional, name: food.name, serving_size: String(food.serving_size), serving_unit: food.serving_unit, servings_per_pack: food.servings_per_pack === null ? '' : String(food.servings_per_pack), calories: String(food.calories) })
     formRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
@@ -56,7 +83,8 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
     setSaving(true)
     try {
       const nutrients = Object.fromEntries(NUTRIENTS.map(([key]) => [key, Number(form[key])]))
-      const body = { ...form, ...nutrients, serving_size: Number(form.serving_size), calories: Number(form.calories), servings_per_pack: form.servings_per_pack === '' ? null : Number(form.servings_per_pack) }
+      const optional = Object.fromEntries(OPTIONAL_NUTRIENTS.map(([key]) => [key, form[key] === '' ? null : Number(form[key])]))
+      const body = { ...form, ...nutrients, ...optional, serving_size: Number(form.serving_size), calories: Number(form.calories), servings_per_pack: form.servings_per_pack === '' ? null : Number(form.servings_per_pack) }
       const path = editingId === null ? '/foods' : `/foods/${editingId}`
       await api(path, { method: editingId === null ? 'POST' : 'PUT', body: JSON.stringify(body) })
       resetForm()
@@ -138,6 +166,15 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
         {NUTRIENTS.map(([key, label]) => (
           <label key={key} className="field-label">{label}<input type="number" min="0" step="any" required value={form[key]} onChange={(e) => setForm({ ...form, [key]: withoutLeadingZeros(e.target.value) })} /></label>
         ))}
+        <details open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)} className="md:col-span-3">
+          <summary className="cursor-pointer text-sm font-medium">Más datos de la etiqueta (opcionales)</summary>
+          <p className="mt-2 text-sm text-muted">Déjalos vacíos si la etiqueta no los indica: vacío es «no declarado», no 0. El alcohol de azúcar es solo informativo y no se suma a los hidratos de carbono ni a las calorías.</p>
+          <div className="mt-3 grid gap-4 md:grid-cols-3">
+            {OPTIONAL_NUTRIENTS.map(([key, label]) => (
+              <label key={key} className="field-label">{label}<input type="number" min="0" step="any" value={form[key]} onChange={(e) => setForm({ ...form, [key]: withoutLeadingZeros(e.target.value) })} /></label>
+            ))}
+          </div>
+        </details>
         <div className="flex gap-2 md:col-span-3">
           <button className="btn-primary" disabled={saving}>{editingId === null ? 'Guardar alimento' : 'Actualizar alimento'}</button>
           {editingId !== null && <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>}
@@ -153,7 +190,7 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
             <div className="space-y-1">
               <h3 className="font-medium">{food.name}</h3>
               <p className="text-sm text-muted">1 porción = {food.serving_size} {food.serving_unit}{food.servings_per_pack !== null && ` · ${food.servings_per_pack} por envase`} · {food.calories} kcal · {food.protein_g} g proteína</p>
-              <p className="text-xs text-muted">Grasa {food.fat_g} g (sat. {food.saturated_fat_g} g) · Carbohidratos {food.carbs_g} g (azúcares {food.sugars_g} g) · Sodio {food.sodium_mg} mg</p>
+              <p className="text-xs text-muted">{nutritionLine(food)}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

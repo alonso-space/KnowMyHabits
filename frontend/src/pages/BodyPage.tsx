@@ -7,6 +7,8 @@ import RangeSelect from '../components/RangeSelect'
 import StatCard from '../components/StatCard'
 import { useStats } from '../hooks/useStats'
 import { daysAgo, lastDays, shortDay } from '../lib/dates'
+import { describePlan } from '../lib/goal'
+import type { Goal, GoalPlan } from '../lib/goal'
 import { withoutLeadingZeros } from '../lib/inputs'
 
 type Summary = {
@@ -16,10 +18,14 @@ type Summary = {
   bmi: number | null
   bmi_category: 'underweight' | 'normal' | 'overweight' | 'obese' | null
   maintenance_calories: number | null
+  goal: Goal | null
+  plan: GoalPlan | null
+  daily_target_calories: number | null
 }
 type WeightLog = { id_weight_log: number, weigh_date: string, weight_kg: number }
 type WeightStats = { days: WeightLog[] }
 const BMI_LABELS = { underweight: 'Bajo peso', normal: 'Normal', overweight: 'Sobrepeso', obese: 'Obesidad' }
+const GOAL_RATES = [['0.25', 'Lento (0,25 kg por semana)'], ['0.5', 'Moderado (0,5 kg por semana)']] as const
 const ACTIVITY_LEVELS = [
   ['sedentary', 'Sedentario (poco o nada de ejercicio)'],
   ['light', 'Ligero (1 a 3 días por semana)'],
@@ -35,6 +41,8 @@ function BodyPage() {
   const [activity, setActivity] = useState('light')
   const [weightDate, setWeightDate] = useState(() => daysAgo(0))
   const [weight, setWeight] = useState('')
+  const [goalWeight, setGoalWeight] = useState('')
+  const [goalRate, setGoalRate] = useState('0.5')
   const [editingWeight, setEditingWeight] = useState(false)
   const [days, setDays] = useState(30)
   const [version, setVersion] = useState(0)
@@ -51,6 +59,8 @@ function BodyPage() {
         setSex(data.profile.sex)
         setActivity(data.profile.activity_level)
       }
+      setGoalWeight(data.goal ? String(data.goal.target_weight_kg) : '')
+      setGoalRate(data.goal ? String(data.goal.weekly_rate_kg) : '0.5')
     }).catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar'))
   }, [version])
 
@@ -96,6 +106,7 @@ function BodyPage() {
 
   const byDate = new Map(stats?.days.map((day) => [day.weigh_date, day]))
   const points = lastDays(days).map((day) => ({ label: shortDay(day), value: byDate.get(day)?.weight_kg ?? null }))
+  const hasGoal = summary?.goal != null
   const isMinor = summary?.age !== null && summary?.age !== undefined && summary.age < 18
 
   return (
@@ -105,15 +116,36 @@ function BodyPage() {
         <h2 className="page-title">Cuerpo</h2>
         <RangeSelect value={days} onChange={setDays} />
       </div>
-      <section className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3">
+      <section className={`grid grid-cols-2 gap-2 sm:gap-4 ${summary?.plan ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <StatCard label="Peso actual" value={summary?.weight_kg == null ? '—' : `${summary.weight_kg} kg`} />
         <StatCard label="IMC" value={summary?.bmi == null ? '—' : `${summary.bmi}${summary.bmi_category ? ` · ${BMI_LABELS[summary.bmi_category]}` : ''}`} />
         <StatCard label="Mantenimiento diario" value={summary?.maintenance_calories == null ? '—' : `≈ ${summary.maintenance_calories} kcal`} />
+        {summary?.plan && <StatCard label="Objetivo diario" value={`≈ ${summary.plan.target_calories} kcal`} />}
       </section>
       {summary && !summary.profile && <p className="panel text-muted">Completa tu perfil y registra tu peso para calcular el IMC y las calorías que necesitas al día.</p>}
       {isMinor && <p className="panel text-muted">La categoría de IMC y la meta de calorías solo se calculan para mayores de 18 años.</p>}
       {summary?.maintenance_calories != null && <p className="text-sm text-muted">Estimación orientativa (fórmula de Mifflin-St Jeor por tu nivel de actividad): son las calorías para mantener tu peso. No reemplaza la opinión de un profesional de salud.</p>}
       <LineChart title="Peso" data={points} color={chartColors.chart} formatValue={(kg) => `${kg} kg`} />
+      {summary?.profile && !isMinor && (
+        <section className="panel space-y-4">
+          <h2 className="text-lg font-semibold">Mi objetivo</h2>
+          {summary.plan && summary.goal && summary.weight_kg !== null && summary.maintenance_calories !== null && <p className="text-sm">{describePlan(summary.plan, summary.goal, summary.weight_kg, summary.maintenance_calories)}</p>}
+          {hasGoal && summary.plan === null && <p className="text-sm text-muted">Registra tu peso para calcular tu plan.</p>}
+          <form onSubmit={(event) => submit(event, '/body/goal', 'PUT', { target_weight_kg: Number(goalWeight), weekly_rate_kg: Number(goalRate) }, () => undefined)} className="grid gap-4 md:grid-cols-2">
+            <label className="field-label">Peso objetivo (kg)<input type="number" min="20" max="400" step="0.1" required value={goalWeight} onChange={(e) => setGoalWeight(withoutLeadingZeros(e.target.value))} /></label>
+            <label className="field-label">Ritmo
+              <select value={goalRate} onChange={(e) => setGoalRate(e.target.value)}>
+                {GOAL_RATES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <div className="flex gap-2 md:col-span-2">
+              <button className="btn-primary" disabled={saving}>{hasGoal ? 'Actualizar objetivo' : 'Fijar objetivo'}</button>
+              {hasGoal && <button type="button" className="btn-secondary" disabled={saving} onClick={(event) => submit(event, '/body/goal', 'DELETE', {}, () => undefined)}>Quitar objetivo</button>}
+            </div>
+          </form>
+          <p className="text-sm text-muted">Es una estimación: el cuerpo no responde igual en todas las personas. Si en 3 o 4 semanas tu peso no avanza como esperas, ajusta con calma. Ante una condición de salud, consulta primero a un profesional.</p>
+        </section>
+      )}
       <section id="weight-form" className="panel scroll-mt-20">
         <h2 className="mb-4 text-lg font-semibold">{editingWeight ? 'Editar peso' : 'Registrar peso'}</h2>
         <form onSubmit={(event) => submit(event, '/body/weights', 'POST', { weigh_date: weightDate, weight_kg: Number(weight) }, resetWeightForm)} className="grid gap-4 md:grid-cols-2">
