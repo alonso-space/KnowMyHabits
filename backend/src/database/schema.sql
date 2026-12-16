@@ -47,12 +47,43 @@ CREATE TABLE IF NOT EXISTS workouts (
     workout_date DATE NOT NULL,
     duration_minutes SMALLINT NOT NULL CHECK (duration_minutes BETWEEN 1 AND 1440),
     notes VARCHAR(200) NOT NULL DEFAULT '',
-    intensity SMALLINT NOT NULL CHECK (intensity BETWEEN 1 AND 5),
+    intensity VARCHAR(10) NOT NULL DEFAULT 'Moderado',
+    exercise_types TEXT[] NOT NULL DEFAULT '{}',
 
     FOREIGN KEY (user_id)
         REFERENCES users(id_user)
         ON DELETE CASCADE
 );
+
+-- Migración de intensidad numérica a categorías descriptivas.
+DO $$
+DECLARE current_type TEXT;
+BEGIN
+    SELECT data_type INTO current_type
+    FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'workouts' AND column_name = 'intensity';
+    IF current_type IN ('smallint', 'integer') THEN
+        ALTER TABLE workouts DROP CONSTRAINT IF EXISTS workouts_intensity_check;
+        ALTER TABLE workouts ALTER COLUMN intensity DROP DEFAULT;
+        ALTER TABLE workouts ALTER COLUMN intensity TYPE VARCHAR(10)
+        USING CASE intensity WHEN 1 THEN 'Nada' WHEN 2 THEN 'Ligero' WHEN 3 THEN 'Moderado' ELSE 'Pesado' END;
+    END IF;
+END $$;
+ALTER TABLE workouts ALTER COLUMN intensity SET DEFAULT 'Moderado';
+ALTER TABLE workouts ADD COLUMN IF NOT EXISTS exercise_types TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE workouts DROP CONSTRAINT IF EXISTS workouts_intensity_check;
+ALTER TABLE workouts ADD CONSTRAINT workouts_intensity_check
+    CHECK (intensity IN ('Nada', 'Ligero', 'Moderado', 'Pesado'));
+-- Cardio y Resistencia se fusionaron con Aeróbico y Fuerza. La restricción se quita antes de migrar las filas y se vuelve a poner después;
+-- el UPDATE solo toca filas que aún tienen los nombres antiguos, así que es seguro en cada arranque
+ALTER TABLE workouts DROP CONSTRAINT IF EXISTS workouts_exercise_types_check;
+UPDATE workouts
+SET exercise_types = ARRAY(
+    SELECT DISTINCT CASE t WHEN 'Cardio' THEN 'Aeróbico' WHEN 'Resistencia' THEN 'Fuerza' ELSE t END AS merged
+    FROM unnest(exercise_types) AS t ORDER BY merged)
+WHERE exercise_types && ARRAY['Cardio', 'Resistencia']::TEXT[];
+ALTER TABLE workouts ADD CONSTRAINT workouts_exercise_types_check
+    CHECK (exercise_types <@ ARRAY['Aeróbico', 'Fuerza', 'Flexibilidad', 'Equilibrio']::TEXT[]);
 
 -- Migración: las bases creadas antes limitaban a un entrenamiento por día
 ALTER TABLE workouts DROP CONSTRAINT IF EXISTS workouts_user_id_workout_date_key;
@@ -121,6 +152,15 @@ CREATE TABLE IF NOT EXISTS foods (
 
 CREATE INDEX IF NOT EXISTS foods_user_name_idx ON foods (user_id, name);
 
+-- Nutrientes que la etiqueta chilena no obliga a declarar: NULL es «no declarado», que no es lo mismo que 0.
+-- El alcohol de azúcar es solo informativo: no se suma a los hidratos de carbono ni a las calorías
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS monounsaturated_fat_g NUMERIC(6,1) CHECK (monounsaturated_fat_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS polyunsaturated_fat_g NUMERIC(6,1) CHECK (polyunsaturated_fat_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS trans_fat_g NUMERIC(6,1) CHECK (trans_fat_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS cholesterol_mg NUMERIC(6,1) CHECK (cholesterol_mg >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS fiber_g NUMERIC(6,1) CHECK (fiber_g >= 0);
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS sugar_alcohols_g NUMERIC(6,1) CHECK (sugar_alcohols_g >= 0);
+
 -- La foto va en la base (unos 100 KB, ya reducida por el frontend): entra en el mismo respaldo y se
 -- borra sola con el alimento. Tabla aparte para que listar alimentos no cargue los bytes
 CREATE TABLE IF NOT EXISTS food_images (
@@ -174,6 +214,40 @@ CREATE TABLE IF NOT EXISTS meal_entries (
 
 CREATE INDEX IF NOT EXISTS meal_entries_user_date_idx ON meal_entries (user_id, meal_date DESC);
 
+-- Nutrientes de cada comida registrada (NULL = sin dato). Solo se migra una vez: las comidas anteriores
+-- toman los valores actuales de su alimento, y después cada entrada conserva los suyos
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'meal_entries' AND column_name = 'fiber_g'
+    ) THEN
+        ALTER TABLE meal_entries
+            ADD COLUMN fat_g NUMERIC(9,1) CHECK (fat_g >= 0),
+            ADD COLUMN saturated_fat_g NUMERIC(9,1) CHECK (saturated_fat_g >= 0),
+            ADD COLUMN monounsaturated_fat_g NUMERIC(9,1) CHECK (monounsaturated_fat_g >= 0),
+            ADD COLUMN polyunsaturated_fat_g NUMERIC(9,1) CHECK (polyunsaturated_fat_g >= 0),
+            ADD COLUMN trans_fat_g NUMERIC(9,1) CHECK (trans_fat_g >= 0),
+            ADD COLUMN cholesterol_mg NUMERIC(9,1) CHECK (cholesterol_mg >= 0),
+            ADD COLUMN carbs_g NUMERIC(9,1) CHECK (carbs_g >= 0),
+            ADD COLUMN sugars_g NUMERIC(9,1) CHECK (sugars_g >= 0),
+            ADD COLUMN fiber_g NUMERIC(9,1) CHECK (fiber_g >= 0),
+            ADD COLUMN sodium_mg NUMERIC(9,1) CHECK (sodium_mg >= 0);
+        UPDATE meal_entries e SET
+            fat_g = round(f.fat_g * e.servings, 1),
+            saturated_fat_g = round(f.saturated_fat_g * e.servings, 1),
+            monounsaturated_fat_g = round(f.monounsaturated_fat_g * e.servings, 1),
+            polyunsaturated_fat_g = round(f.polyunsaturated_fat_g * e.servings, 1),
+            trans_fat_g = round(f.trans_fat_g * e.servings, 1),
+            cholesterol_mg = round(f.cholesterol_mg * e.servings, 1),
+            carbs_g = round(f.carbs_g * e.servings, 1),
+            sugars_g = round(f.sugars_g * e.servings, 1),
+            fiber_g = round(f.fiber_g * e.servings, 1),
+            sodium_mg = round(f.sodium_mg * e.servings, 1)
+        FROM foods f WHERE f.id_food = e.food_id;
+    END IF;
+END $$;
+
 -- Migración: las entradas anteriores no tenían comida; se agrupan en una por usuario y día
 ALTER TABLE meal_entries ADD COLUMN IF NOT EXISTS meal_id INTEGER REFERENCES meals(id_meal) ON DELETE CASCADE;
 
@@ -204,6 +278,10 @@ CREATE TABLE IF NOT EXISTS body_profiles (
         REFERENCES users(id_user)
         ON DELETE CASCADE
 );
+
+-- Objetivo de peso: ambos NULL = sin objetivo; el ritmo se elige entre los que el código considera seguros
+ALTER TABLE body_profiles ADD COLUMN IF NOT EXISTS goal_weight_kg NUMERIC(4, 1) CHECK (goal_weight_kg BETWEEN 20 AND 400);
+ALTER TABLE body_profiles ADD COLUMN IF NOT EXISTS goal_rate_kg_week NUMERIC(3, 2) CHECK (goal_rate_kg_week IN (0.25, 0.5));
 
 CREATE TABLE IF NOT EXISTS weight_logs (
     id_weight_log INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

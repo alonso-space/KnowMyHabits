@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseBodyProfileInput, parseFoodInput, parseMealInput, parsePresetApplyInput, parsePresetInput, parseRoleInput, parseWeightLogInput } from "./validators.ts";
+import { assertGoalAllowed, parseBodyGoalInput, parseBodyProfileInput, parseFoodInput, parseMealInput, parsePresetApplyInput, parsePresetInput, parseRoleInput, parseWeightLogInput } from "./validators.ts";
 
 const food = { name: "Yogurt", serving_size: 125, serving_unit: "g", calories: 90, protein_g: 4.5 };
 
@@ -80,4 +80,47 @@ test("el rol asignable es admin o member: owner no se puede asignar", () => {
 test("trusted solo vale en admins y debe ser booleano", () => {
   assert.deepEqual(parseRoleInput({ role: "member", trusted: true }), { role: "member", trusted: false });
   assert.throws(() => parseRoleInput({ role: "admin", trusted: "true" }), { status: 400 });
+});
+
+test("el objetivo exige un peso válido y uno de los ritmos permitidos", () => {
+  assert.deepEqual(parseBodyGoalInput({ target_weight_kg: 74.26, weekly_rate_kg: 0.5 }), { target_weight_kg: 74.3, weekly_rate_kg: 0.5 });
+  assert.throws(() => parseBodyGoalInput({ target_weight_kg: 74, weekly_rate_kg: 1 }), { status: 400 });
+  assert.throws(() => parseBodyGoalInput({ target_weight_kg: "74", weekly_rate_kg: 0.5 }), { status: 400 });
+  assert.throws(() => parseBodyGoalInput({ target_weight_kg: 10, weekly_rate_kg: 0.5 }), { status: 400 });
+});
+
+test("no se permite un objetivo de menor de edad ni con IMC bajo 18,5", () => {
+  const adult = { height_cm: 175, birth_date: "2000-01-01" };
+  assert.doesNotThrow(() => assertGoalAllowed({ target_weight_kg: 60, weekly_rate_kg: 0.25 }, adult));
+  assert.throws(() => assertGoalAllowed({ target_weight_kg: 55, weekly_rate_kg: 0.25 }, adult), { status: 400 });
+  assert.throws(() => assertGoalAllowed({ target_weight_kg: 70, weekly_rate_kg: 0.25 }, { ...adult, birth_date: "2015-01-01" }), { status: 400 });
+});
+
+// Valores por porción (35 g) de una etiqueta chilena con todos los datos opcionales
+const labelFood = {
+  name: "Barra de coco", serving_size: 35, serving_unit: "g", servings_per_pack: 16, calories: 149, protein_g: 5, fat_g: 7.6,
+  saturated_fat_g: 6.2, carbs_g: 16, sugars_g: 0.6, sodium_mg: 22, monounsaturated_fat_g: 1.2, polyunsaturated_fat_g: 0.2,
+  trans_fat_g: 0.1, cholesterol_mg: 0.5, fiber_g: 5, sugar_alcohols_g: 6,
+};
+
+test("los nutrientes opcionales sin declarar quedan en null y el 0 declarado se conserva", () => {
+  const parsed = parseFoodInput(food);
+  assert.equal(parsed.fiber_g, null);
+  assert.equal(parsed.cholesterol_mg, null);
+  assert.equal(parseFoodInput({ ...food, fiber_g: null }).fiber_g, null);
+  assert.equal(parseFoodInput({ ...food, fiber_g: 0 }).fiber_g, 0);
+});
+
+test("acepta todos los datos de una etiqueta completa", () => {
+  const parsed = parseFoodInput(labelFood);
+  assert.equal(parsed.monounsaturated_fat_g, 1.2);
+  assert.equal(parsed.cholesterol_mg, 0.5);
+  assert.equal(parsed.sugar_alcohols_g, 6);
+});
+
+test("rechaza nutrientes opcionales negativos, como texto o fuera de rango", () => {
+  assert.throws(() => parseFoodInput({ ...food, fiber_g: -1 }), { status: 400 });
+  assert.throws(() => parseFoodInput({ ...food, trans_fat_g: "0.1" }), { status: 400 });
+  assert.throws(() => parseFoodInput({ ...food, cholesterol_mg: 10001 }), { status: 400 });
+  assert.throws(() => parseFoodInput({ ...food, sugar_alcohols_g: 1001 }), { status: 400 });
 });

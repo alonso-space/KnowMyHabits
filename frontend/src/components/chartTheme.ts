@@ -6,6 +6,9 @@ export const chartColors = {
   line: 'var(--color-line)',
 }
 
+// Para categorías sin orden (tipos de ejercicio...). Paleta de Okabe-Ito: se distingue con daltonismo y se lee en claro y oscuro
+export const categoryColors = ['#e69f00', '#56b4e9', '#009e73', '#cc79a7']
+
 export const axisTick = { fill: chartColors.muted, fontSize: 11 }
 
 export const tooltipStyle = {
