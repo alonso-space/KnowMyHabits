@@ -4,6 +4,9 @@ import type { FoodInput } from "../utils/validators.ts";
 
 export type Food = FoodInput & { id_food: number; has_image: boolean };
 
+// Para ordenar el catálogo: el id de la última comida donde se usó y cuántas veces (los ids solo crecen)
+export type FoodListItem = Food & { last_entry_id: number | null; use_count: number };
+
 // NUMERIC llega como texto desde pg; el ::float8 lo entrega como número. has_image evita cargar los bytes al listar.
 // Constante fija, sin datos del usuario
 const COLUMNS = `id_food, name, serving_size::float8 AS serving_size, serving_unit,
@@ -45,9 +48,15 @@ async function createFood(id_user: number, input: FoodInput): Promise<Food> {
   return result.rows[0];
 }
 
-async function listFoods(id_user: number): Promise<Food[]> {
-  const result = await pool.query<Food>(
-    `SELECT ${COLUMNS} FROM foods WHERE user_id = $1 ORDER BY name, id_food`,
+async function listFoods(id_user: number): Promise<FoodListItem[]> {
+  const result = await pool.query<FoodListItem>(
+    `SELECT ${COLUMNS}, usage.last_entry_id, coalesce(usage.use_count, 0) AS use_count
+     FROM foods
+     LEFT JOIN (
+       SELECT food_id, max(id_meal_entry) AS last_entry_id, count(*)::int AS use_count
+       FROM meal_entries WHERE user_id = $1 AND food_id IS NOT NULL GROUP BY food_id
+     ) usage ON usage.food_id = foods.id_food
+     WHERE foods.user_id = $1 ORDER BY name, id_food`,
     [id_user],
   );
   return result.rows;

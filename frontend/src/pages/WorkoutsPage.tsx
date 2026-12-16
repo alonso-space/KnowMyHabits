@@ -37,7 +37,7 @@ function WorkoutsPage() {
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [form, setForm] = useState<WorkoutForm>(newForm)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [days, setDays] = useState(14)
+  const [days, setDays] = useState(30)
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)

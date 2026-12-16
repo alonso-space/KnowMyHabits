@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { api } from '../api'
 import utensilsIcon from '../assets/icons/utensils.svg'
+import { FOOD_SORTS, searchFoods } from '../lib/foods'
+import type { FoodSort } from '../lib/foods'
 import { withoutLeadingZeros } from '../lib/inputs'
 import { resizeImage } from '../lib/resizeImage'
 import Icon from './Icon'
@@ -32,7 +34,7 @@ const EMPTY_OPTIONAL = Object.fromEntries(OPTIONAL_NUTRIENTS.map(([key]) => [key
 // El formulario guarda los números como texto: así se puede borrar el campo y no se cuela un 0 delante.
 // Se convierten a número al enviar
 type FoodForm = { name: string, serving_size: string, serving_unit: 'g' | 'ml', servings_per_pack: string, calories: string } & Record<NutrientKey, string> & Record<OptionalKey, string>
-export type Food = { id_food: number, name: string, serving_size: number, serving_unit: 'g' | 'ml', servings_per_pack: number | null, calories: number, has_image: boolean } & Record<NutrientKey, number> & Record<OptionalKey, number | null>
+export type Food = { id_food: number, name: string, serving_size: number, serving_unit: 'g' | 'ml', servings_per_pack: number | null, calories: number, has_image: boolean, last_entry_id: number | null, use_count: number } & Record<NutrientKey, number> & Record<OptionalKey, number | null>
 
 const newForm = (): FoodForm => ({ name: '', serving_size: '100', serving_unit: 'g', servings_per_pack: '', calories: '0', protein_g: '0', fat_g: '0', saturated_fat_g: '0', carbs_g: '0', sugars_g: '0', sodium_mg: '0', ...EMPTY_OPTIONAL })
 
@@ -56,6 +58,8 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
   const [saving, setSaving] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<FoodSort>('recent_use')
   const formRef = useRef<HTMLFormElement>(null)
   const [busyImageId, setBusyImageId] = useState<number | null>(null)
   // La URL de la foto no cambia al reemplazarla; este número obliga al navegador a pedirla de nuevo
@@ -146,9 +150,10 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
     }
   }
 
+  const visibleFoods = searchFoods(foods, query, sort)
   return (
     <section className="panel space-y-4">
-      <h2 className="text-lg font-semibold">Mis alimentos <span className="text-sm font-normal text-muted">({foods.length})</span></h2>
+      <h2 className="text-lg font-semibold">Mis alimentos <span className="text-sm font-normal text-muted">({query.trim() ? `${visibleFoods.length} de ${foods.length}` : foods.length})</span></h2>
       <p className="text-sm text-muted">Cada alimento representa una porción: copia los valores de la columna «por porción» de la etiqueta.</p>
       {error && <p className="error">{error}</p>}
       <form ref={formRef} onSubmit={save} className="grid scroll-mt-20 gap-4 md:grid-cols-3">
@@ -181,11 +186,22 @@ function FoodCatalog({ foods, onChange }: FoodCatalogProps) {
         </div>
       </form>
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={uploadImage} />
-      {foods.map((food) => (
+      {foods.length > 1 && (
+        <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-[1fr_auto]">
+          <label className="field-label">Buscar alimento<input type="search" autoComplete="off" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+          <label className="field-label">Ordenar por
+            <select value={sort} onChange={(e) => setSort(e.target.value as FoodSort)}>
+              {FOOD_SORTS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+      {visibleFoods.length === 0 && foods.length > 0 && <p className="text-sm text-muted">Ningún alimento coincide con «{query.trim()}».</p>}
+      {visibleFoods.map((food) => (
         <article key={food.id_food} className="flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             {food.has_image
-              ? <img src={`/foods/${food.id_food}/image?v=${imageStamp}`} alt={`Foto de ${food.name}`} className="size-16 shrink-0 rounded-md border border-line object-cover" />
+              ? <img src={`/foods/${food.id_food}/image?v=${imageStamp}`} alt={`Foto de ${food.name}`} className="size-16 shrink-0 rounded-md border border-line object-cover" loading="lazy" />
               : <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-line text-muted"><Icon src={utensilsIcon} /></div>}
             <div className="space-y-1">
               <h3 className="font-medium">{food.name}</h3>
