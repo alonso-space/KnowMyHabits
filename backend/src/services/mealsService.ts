@@ -1,6 +1,8 @@
 import type { PoolClient } from "pg";
 import pool from "../database/pool.ts";
 import { HttpError } from "../utils/httpError.ts";
+import { NUTRIENT_COLUMNS, NUTRIENT_KEYS, NUTRIENT_SELECT } from "../utils/nutrients.ts";
+import type { NutrientValues } from "../utils/nutrients.ts";
 import type { MealInput } from "../utils/validators.ts";
 
 export type MealEntry = {
@@ -10,7 +12,7 @@ export type MealEntry = {
   servings: number;
   calories: number;
   protein_g: number;
-};
+} & NutrientValues;
 
 export type Meal = {
   id_meal: number;
@@ -20,7 +22,8 @@ export type Meal = {
 };
 
 // Constante fija, sin datos del usuario; el ::float8 convierte el NUMERIC (texto en pg) a número
-const COLUMNS = "id_meal_entry, food_id, name, servings::float8 AS servings, calories, protein_g::float8 AS protein_g";
+const COLUMNS = `id_meal_entry, food_id, name, servings::float8 AS servings, calories, protein_g::float8 AS protein_g, ${NUTRIENT_SELECT}`;
+const SCALED_NUTRIENTS = NUTRIENT_KEYS.map((key) => `round(${key} * $4::numeric, 1)`).join(", ");
 
 // Las entradas con alimento copian nombre y valores actuales del catálogo, filtrando por user_id:
 // si algún alimento no es del usuario se lanza 404 y la transacción se deshace
@@ -29,9 +32,9 @@ async function insertEntries(client: PoolClient, id_meal: number, id_user: numbe
   for (const item of input.items) {
     const result = "food_id" in item
       ? await client.query<MealEntry>(
-        `INSERT INTO meal_entries (meal_id, user_id, food_id, meal_date, name, servings, calories, protein_g)
+        `INSERT INTO meal_entries (meal_id, user_id, food_id, meal_date, name, servings, calories, protein_g, ${NUTRIENT_COLUMNS})
          SELECT $1, user_id, id_food, $3::date, name, $4::numeric,
-                round(calories * $4::numeric)::int, round(protein_g * $4::numeric, 1)
+                round(calories * $4::numeric)::int, round(protein_g * $4::numeric, 1), ${SCALED_NUTRIENTS}
          FROM foods WHERE id_food = $2 AND user_id = $5
          RETURNING ${COLUMNS}`,
         [id_meal, item.food_id, input.meal_date, item.servings, id_user],

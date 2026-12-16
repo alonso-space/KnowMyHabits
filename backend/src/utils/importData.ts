@@ -1,5 +1,7 @@
 import { HttpError } from "./httpError.ts";
 import { parseImageBody } from "./images.ts";
+import { NUTRIENT_KEYS } from "./nutrients.ts";
+import type { NutrientValues } from "./nutrients.ts";
 import type { ImageUpload } from "./images.ts";
 import {
   assertGoalAllowed,
@@ -27,7 +29,7 @@ export type ImportData = {
   foods: (FoodInput & { old_id: number })[];
   food_images: (ImageUpload & { food_id: number })[];
   meals: { old_id: number; meal_date: string; name: string }[];
-  meal_entries: { meal_id: number; food_id: number | null; meal_date: string; name: string; servings: number; calories: number; protein_g: number }[];
+  meal_entries: ({ meal_id: number; food_id: number | null; meal_date: string; name: string; servings: number; calories: number; protein_g: number } & NutrientValues)[];
   body_profile: (BodyProfileInput & { goal_weight_kg: number | null; goal_rate_kg_week: number | null }) | null;
   weight_logs: WeightLogInput[];
   meal_presets: { old_id: number; name: string }[];
@@ -73,6 +75,11 @@ function toNumber(value: unknown, min: number, max: number): number {
 function toName(value: unknown, max: number): string {
   if (typeof value !== "string" || value.trim() === "" || value.length > max) invalid(`un nombre está vacío o supera ${max} caracteres.`);
   return value;
+}
+
+// Los archivos anteriores a este dato no traen nutrientes: quedan como «sin dato»
+function parseNutrients(row: Row): NutrientValues {
+  return Object.fromEntries(NUTRIENT_KEYS.map((key) => [key, row[key] === undefined || row[key] === null ? null : toNumber(row[key], 0, 99_999_999)])) as NutrientValues;
 }
 
 const toDate = (value: unknown): string => parsePresetApplyInput({ meal_date: value });
@@ -136,6 +143,7 @@ export function parseImportData(value: unknown): ImportData {
       servings: toNumber(row.servings, 0.01, 999.99),
       calories: Math.round(toNumber(row.calories, 0, 100_000)),
       protein_g: toNumber(row.protein_g, 0, 99_999),
+      ...parseNutrients(row),
     })),
     body_profile: file.body_profile === null ? null : parseBodyProfile(file.body_profile),
     weight_logs: parseList(file, "weight_logs", parseWeightLogInput),

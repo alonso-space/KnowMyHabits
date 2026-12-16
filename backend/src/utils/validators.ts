@@ -13,7 +13,8 @@ export type WorkoutInput = {
   workout_date: string;
   duration_minutes: number;
   notes: string;
-  intensity: number;
+  intensity: "Nada" | "Ligero" | "Moderado" | "Pesado";
+  exercise_types: ("Aeróbico" | "Fuerza" | "Flexibilidad" | "Equilibrio")[];
 };
 
 export type StreakInput = {
@@ -91,20 +92,32 @@ export function parseWorkoutInput(body: unknown): WorkoutInput {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new HttpError(400, "El cuerpo debe ser un objeto JSON.");
   }
-  const { workout_date, duration_minutes, notes = "", intensity } = body as Record<string, unknown>;
+  const { workout_date, duration_minutes, notes = "", intensity, exercise_types = [] } = body as Record<string, unknown>;
   if (!isValidDate(workout_date)) {
     throw new HttpError(400, "workout_date inválida: usa el formato AAAA-MM-DD.");
   }
   if (!isIntegerInRange(duration_minutes, 1, MAX_DURATION_MINUTES)) {
     throw new HttpError(400, `duration_minutes debe ser un entero entre 1 y ${MAX_DURATION_MINUTES}.`);
   }
-  if (!isIntegerInRange(intensity, 1, 5)) {
-    throw new HttpError(400, "intensity debe ser un entero entre 1 y 5.");
+  const legacyIntensity = typeof intensity === "number" ? ({ 1: "Nada", 2: "Ligero", 3: "Moderado", 4: "Pesado", 5: "Pesado" } as const)[intensity as 1 | 2 | 3 | 4 | 5] : undefined;
+  const normalizedIntensity = legacyIntensity ?? intensity;
+  const intensities = ["Nada", "Ligero", "Moderado", "Pesado"];
+  if (typeof normalizedIntensity !== "string" || !intensities.includes(normalizedIntensity)) {
+    throw new HttpError(400, "intensity debe ser Nada, Ligero, Moderado o Pesado.");
+  }
+  // Cardio y Resistencia se fusionaron con Aeróbico y Fuerza; los archivos exportados antes todavía los traen
+  const legacyTypes = new Map([["Cardio", "Aeróbico"], ["Resistencia", "Fuerza"]]);
+  const allowedTypes = ["Aeróbico", "Fuerza", "Flexibilidad", "Equilibrio"];
+  const typesList: unknown[] = Array.isArray(exercise_types) ? exercise_types : [];
+  const normalizedTypes = [...new Set(typesList.map((type) => legacyTypes.get(type as string) ?? type))];
+  if (!Array.isArray(exercise_types) || exercise_types.length > allowedTypes.length + legacyTypes.size ||
+      new Set(exercise_types).size !== exercise_types.length || normalizedTypes.some((type) => !allowedTypes.includes(type as string))) {
+    throw new HttpError(400, "exercise_types contiene tipos inválidos o repetidos.");
   }
   if (typeof notes !== "string" || notes.trim().length > NOTES_MAX_LENGTH) {
     throw new HttpError(400, `notes debe ser texto de hasta ${NOTES_MAX_LENGTH} caracteres.`);
   }
-  return { workout_date, duration_minutes, notes: notes.trim(), intensity };
+  return { workout_date, duration_minutes, notes: notes.trim(), intensity: normalizedIntensity as WorkoutInput["intensity"], exercise_types: normalizedTypes as WorkoutInput["exercise_types"] };
 }
 
 function isValidTime(value: unknown): value is string {

@@ -8,6 +8,7 @@ import type { Food } from '../components/FoodCatalog'
 import MealItemRow from '../components/MealItemRow'
 import type { MealItemForm } from '../components/MealItemRow'
 import MealPresets from '../components/MealPresets'
+import NutrientTargets from '../components/NutrientTargets'
 import type { Preset } from '../components/MealPresets'
 import RangeSelect from '../components/RangeSelect'
 import StatCard from '../components/StatCard'
@@ -15,6 +16,7 @@ import { useStats } from '../hooks/useStats'
 import { daysAgo, lastDays, shortDay } from '../lib/dates'
 import { describePlan } from '../lib/goal'
 import type { Goal, GoalPlan } from '../lib/goal'
+import type { NutrientKey, NutrientTargets as Targets } from '../lib/nutrients'
 
 type MealEntry = {
   id_meal_entry: number
@@ -23,7 +25,7 @@ type MealEntry = {
   servings: number
   calories: number
   protein_g: number
-}
+} & Partial<Record<NutrientKey, number | null>>
 type Meal = {
   id_meal: number
   meal_date: string
@@ -32,7 +34,7 @@ type Meal = {
 }
 const MEAL_NAMES = ['Desayuno', 'Almuerzo', 'Once', 'Cena', 'Colación']
 const newItem = (key: number): MealItemForm => ({ key, foodId: '', servings: '1', name: '', calories: '0', protein: '0' })
-type BodyTarget = { weight_kg: number | null, maintenance_calories: number | null, goal: Goal | null, plan: GoalPlan | null, daily_target_calories: number | null }
+type BodyTarget = { profile: object | null, nutrient_targets: Targets | null, weight_kg: number | null, maintenance_calories: number | null, goal: Goal | null, plan: GoalPlan | null, daily_target_calories: number | null }
 type MealStats = { days: { meal_date: string, calories: number, protein_g: number }[] }
 
 function MealsPage() {
@@ -193,6 +195,8 @@ function MealsPage() {
           <p className="font-medium">{remaining >= 0 ? `${dayLabel} ${gaining ? 'te faltan' : 'te quedan'} ${remaining} kcal` : `${dayLabel} ${gaining ? 'superaste' : 'te pasaste de'} tu objetivo por ${-remaining} kcal`}.</p>
         </section>
       )}
+      {body?.nutrient_targets && <NutrientTargets entries={entries} targets={body.nutrient_targets} date={date} />}
+      {body?.profile === null && <p className="panel text-sm text-muted">Completa tu perfil en Cuerpo para ver tus metas diarias de proteína, fibra y otros nutrientes.</p>}
       <BarChart title="Calorías por día" data={points} color={chartColors.chart} formatValue={(kcal) => `${kcal} kcal`} average={averagePerTrackedDay} averageLabel="Prom. día registrado" target={target} targetLabel={body?.plan ? 'Objetivo' : 'Mantenimiento'} />
       <MealPresets presets={presets} date={date} busy={saving} onApply={applyPreset} onRemove={removePreset} />
       <section ref={formSection} className="panel scroll-mt-20">

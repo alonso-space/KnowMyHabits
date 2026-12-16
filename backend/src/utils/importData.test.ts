@@ -57,3 +57,15 @@ test("los alimentos de archivos antiguos entran con los nutrientes opcionales si
   assert.equal(newFood.fiber_g, 3.5);
   assert.equal(newFood.trans_fat_g, 0);
 });
+
+test("los nutrientes de cada comida viajan en el archivo y los antiguos quedan sin dato", () => {
+  const foods = [{ id_food: 1, name: "pan", serving_size: 100, serving_unit: "g", servings_per_pack: null, calories: 260, protein_g: 8, fat_g: 3, saturated_fat_g: 1, carbs_g: 50, sugars_g: 4, sodium_mg: 500 }];
+  const meals = [{ id_meal: 1, meal_date: "2026-12-01", name: "once" }];
+  const entry = { meal_id: 1, food_id: 1, meal_date: "2026-12-01", name: "pan", servings: 1, calories: 260, protein_g: 8 };
+  const withData = parseImportData({ ...emptyFile, foods, meals, meal_entries: [{ ...entry, fiber_g: 5, sodium_mg: 500 }] });
+  assert.equal(withData.meal_entries[0].fiber_g, 5);
+  assert.equal(withData.meal_entries[0].trans_fat_g, null);
+  const old = parseImportData({ ...emptyFile, foods, meals, meal_entries: [entry] });
+  assert.equal(old.meal_entries[0].fiber_g, null);
+  assert.throws(() => parseImportData({ ...emptyFile, foods, meals, meal_entries: [{ ...entry, fiber_g: -1 }] }), /fuera del rango/);
+});

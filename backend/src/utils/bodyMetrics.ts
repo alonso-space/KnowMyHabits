@@ -69,3 +69,44 @@ export function calcGoalPlan(input: { maintenance_calories: number; sex: Sex; we
   const weeks = adjustment > 0 ? Math.ceil(-difference / realRate) : null;
   return { type: "lose", daily_adjustment: -adjustment, target_calories: maintenance - adjustment, limited: adjustment < wanted, weeks };
 }
+
+// Metas diarias de referencia para adultos sanos (OMS): fibra desde 25 g, sodio bajo 2 g, grasa saturada bajo
+// el 10 % de las calorías y grasa trans bajo el 1 %. La proteína sigue la actividad: 0,8 g/kg es el mínimo para
+// no perder músculo y quien entrena se mueve en 1,4 a 2,0 g/kg
+const REFERENCE_CALORIES = 2000;
+const PROTEIN_PER_KG: Record<ActivityLevel, readonly [number, number]> = {
+  sedentary: [0.8, 1.2],
+  light: [0.8, 1.2],
+  moderate: [1.4, 2.0],
+  intense: [1.4, 2.0],
+};
+
+export type NutrientTargets = {
+  protein_g: { min: number; max: number } | null;
+  fiber_g: number;
+  sodium_mg: number;
+  saturated_fat_g: number;
+  trans_fat_g: number;
+  // Calorías sobre las que se calcularon las grasas
+  basis_calories: number;
+};
+
+// Con sobrepeso la proteína no se calcula sobre todo el peso, sino sobre el de un IMC 25 más un cuarto del exceso
+export function referenceWeight(weight_kg: number, height_cm: number): number {
+  const healthy = 25 * (height_cm / 100) ** 2;
+  return weight_kg > healthy ? healthy + 0.25 * (weight_kg - healthy) : weight_kg;
+}
+
+export function calcNutrientTargets(input: { calories: number | null; weight_kg: number | null; height_cm: number; activity_level: ActivityLevel }): NutrientTargets {
+  const basis_calories = input.calories ?? REFERENCE_CALORIES;
+  const [low, high] = PROTEIN_PER_KG[input.activity_level];
+  const weight = input.weight_kg === null ? null : referenceWeight(input.weight_kg, input.height_cm);
+  return {
+    protein_g: weight === null ? null : { min: Math.round(low * weight), max: Math.round(high * weight) },
+    fiber_g: 25,
+    sodium_mg: 2000,
+    saturated_fat_g: Math.round((basis_calories * 0.1) / 9),
+    trans_fat_g: Math.round(((basis_calories * 0.01) / 9) * 10) / 10,
+    basis_calories,
+  };
+}
