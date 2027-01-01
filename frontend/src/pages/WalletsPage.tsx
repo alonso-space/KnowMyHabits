@@ -56,6 +56,7 @@ function WalletsPage() {
   }
 
   function select(id: number) {
+    if (id === walletId) return
     setTransactions([])
     setSelectedId(id)
   }
