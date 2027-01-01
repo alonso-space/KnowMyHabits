@@ -6,6 +6,7 @@ import dumbbellIcon from './assets/icons/dumbbell.svg'
 import utensilsIcon from './assets/icons/utensils.svg'
 import rulerIcon from './assets/icons/ruler.svg'
 import flameIcon from './assets/icons/flame.svg'
+import walletIcon from './assets/icons/wallet.svg'
 import settingsIcon from './assets/icons/settings.svg'
 import shieldIcon from './assets/icons/shield.svg'
 import DataSection from './components/DataSection'
@@ -18,6 +19,7 @@ const WorkoutsPage = lazy(() => import('./pages/WorkoutsPage'))
 const MealsPage = lazy(() => import('./pages/MealsPage'))
 const BodyPage = lazy(() => import('./pages/BodyPage'))
 const StreaksPage = lazy(() => import('./pages/StreaksPage'))
+const WalletsPage = lazy(() => import('./pages/WalletsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
@@ -29,6 +31,7 @@ const TABS = [
   { id: 'meals', label: 'Comidas', icon: utensilsIcon },
   { id: 'body', label: 'Cuerpo', icon: rulerIcon },
   { id: 'streaks', label: 'Rachas', icon: flameIcon },
+  { id: 'wallets', label: 'Gastos', icon: walletIcon },
   { id: 'settings', label: 'Ajustes', icon: settingsIcon },
 ] as const
 type TabId = (typeof TABS)[number]['id'] | 'admin'
@@ -192,6 +195,7 @@ function App() {
           {tab === 'meals' && <MealsPage />}
           {tab === 'body' && <BodyPage />}
           {tab === 'streaks' && <StreaksPage />}
+          {tab === 'wallets' && <WalletsPage />}
           {tab === 'admin' && me.role !== 'member' && <AdminPage isOwner={me.role === 'owner'} />}
           {tab === 'settings' && <SettingsPage isOwner={me.role === 'owner'} onAccountDeleted={() => setMe(null)} />}
           {tab === 'about' && <AboutPage />}

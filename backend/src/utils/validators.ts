@@ -75,7 +75,7 @@ export function parseRoleInput(body: unknown): RoleInput {
   return { role, trusted: role === "admin" && trusted };
 }
 
-function isValidDate(value: unknown): value is string {
+export function isValidDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   if (value < "1900-01-01") return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -163,7 +163,7 @@ export function parseClientToday(value: unknown): string {
   return value;
 }
 
-function parseText(value: unknown, field: string, max: number, required: boolean): string {
+export function parseText(value: unknown, field: string, max: number, required: boolean): string {
   const text = typeof value === "string" ? value.trim() : value === undefined ? "" : null;
   if (text === null || text.length > max || (required && text.length === 0)) {
     throw new HttpError(400, `${field} debe ser texto${required ? " no vacío" : ""} de hasta ${max} caracteres.`);

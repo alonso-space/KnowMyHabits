@@ -25,7 +25,7 @@ test("acepta un archivo vacío y uno sin format_version", () => {
 });
 
 test("rechaza otra versión o un archivo incompleto", () => {
-  assert.throws(() => parseImportData({ ...emptyFile, format_version: 2 }));
+  assert.throws(() => parseImportData({ ...emptyFile, format_version: 5 }));
   assert.throws(() => parseImportData({ ...emptyFile, workouts: undefined }));
   assert.throws(() => parseImportData([]));
 });
@@ -68,4 +68,23 @@ test("los nutrientes de cada comida viajan en el archivo y los antiguos quedan s
   const old = parseImportData({ ...emptyFile, foods, meals, meal_entries: [entry] });
   assert.equal(old.meal_entries[0].fiber_g, null);
   assert.throws(() => parseImportData({ ...emptyFile, foods, meals, meal_entries: [{ ...entry, fiber_g: -1 }] }), /fuera del rango/);
+});
+
+test("las wallets viajan en la versión 2 y un archivo antiguo no las toca", () => {
+  assert.equal(parseImportData(emptyFile).wallets, null);
+  const v2 = { ...emptyFile, format_version: 2, wallets: [{ id_wallet: 9, name: "Efectivo", currency: "CLP" }], transactions: [] };
+  assert.equal(parseImportData(v2).wallets?.[0].old_id, 9);
+  const movement = { wallet_id: 1, kind: "expense", amount: 500, transaction_date: "2026-12-22" };
+  assert.throws(() => parseImportData({ ...v2, transactions: [movement] }), /transactions/);
+  assert.throws(() => parseImportData({ ...v2, wallets: undefined }), /wallets/);
+});
+
+test("las etiquetas de texto de la versión 2 pasan a la tabla", () => {
+  const wallets = [{ id_wallet: 1, name: "Efectivo", currency: "CLP" }];
+  const movement = { wallet_id: 1, kind: "expense", amount: 500, transaction_date: "2026-12-22" };
+  const data = parseImportData({ ...emptyFile, format_version: 2, wallets, transactions: [{ ...movement, tag: "Comida" }, { ...movement, tag: "comida" }] });
+  assert.equal(data.tags.length, 1);
+  assert.deepEqual(data.transactions.map((row) => row.tag_ids), [[1], [1]]);
+  assert.throws(() => parseImportData({ ...emptyFile, format_version: 3, wallets, tags: [], transactions: [{ ...movement, tag_id: 8 }] }), /tags/);
+  assert.throws(() => parseImportData({ ...emptyFile, format_version: 4, wallets, tags: [], transactions: [{ ...movement, tag_ids: [8] }] }), /tags/);
 });

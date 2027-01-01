@@ -56,6 +56,14 @@ Notes:
 - Set `GUEST_REGISTER=false` once your accounts exist, otherwise anyone on the network can register.
 - Do not add `tls internal` to the `Caddyfile`: it would force the local CA and break public deployment. To go public later, only change `DOMAIN` as described above.
 
+## Rootless Docker
+
+Optional notes for hosts running Docker in rootless mode. A standard (rootful) Docker install needs none of this.
+
+- Ports below 1024 are not allowed by default. Set `HTTP_PORT` and `HTTPS_PORT` in `.env` (for example `8090` and `8453`) and open the `https://` URL with its port.
+- Rate limiting relies on the client IP. To keep real client IPs (Docker 29.5 or newer), add `"userland-proxy": false` to `~/.config/docker/daemon.json`, keeping any settings already there, and run `systemctl --user restart docker`.
+- The real IP is preserved for TCP only, not UDP (HTTP/3). If you need it for every request, remove the `443/udp` port from `docker-compose.yml`.
+
 ## Development without Docker
 
 Run PostgreSQL separately and configure `.env`. `.env.example` is set up for Docker (`DB_HOST=db`); without Docker use `DB_HOST=localhost`. Then in `backend/` install dependencies and run `npm run dev` (the API creates the schema and the owner on startup). In another terminal, in `frontend/`, run `npm install` and `npm run dev`. Vite proxies API paths to `localhost:APP_PORT` (read from the root `.env`).
@@ -72,8 +80,10 @@ Backend checks, from `backend/`: `npx tsc` for types and `npm test` for the test
 - `POST /auth/logout`
 - `GET /auth/me` (the current user's id, role and whether the account is banned)
 - `GET /account/export` (downloads all of the user's data as JSON, without the password hash)
-- `POST /account/import` (body `{ "password": "...", "data": <exported JSON> }`, up to 20 MB; replaces all of the user's habit data in one transaction)
+- `POST /account/import` (body `{ "password": "...", "data": <exported JSON> }`, up to 20 MB; replaces all of the user's habit data and wallets in one transaction; files with `format_version` 1 leave wallets and tags untouched)
 - `DELETE /account` (body `{ "password": "..." }`; deletes the account and all its data, and closes its other sessions; the owner cannot be deleted)
+- `GET`, `POST /wallets` (body `{ "name", "currency": "CLP" | "USD" | "EUR" }`), `DELETE /wallets/:id_wallet`, `GET`, `POST /wallets/tags`, `PUT`, `DELETE /wallets/tags/:id_tag` (body `{ "name", "color": "#RRGGBB" }`)
+- `GET`, `POST /wallets/:id_wallet/transactions`, `DELETE /wallets/:id_wallet/transactions/:id_transaction` (`amount` is an integer in the minor unit: pesos or cents)
 - `GET /workouts`
 - `POST /workouts`
 - `GET /workouts/stats?from=AAAA-MM-DD`

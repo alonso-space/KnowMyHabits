@@ -1,5 +1,5 @@
 // Si cambias algo de esto, actualiza también LAST_UPDATE
-const LAST_UPDATE = '15 de diciembre de 2026'
+const LAST_UPDATE = '22 de diciembre de 2026'
 const REPO_URL = 'https://github.com/alonso-space/KnowMyHabits'
 
 const PRIVACY = [
@@ -7,7 +7,7 @@ const PRIVACY = [
     title: 'Qué datos se guardan',
     items: [
       'Tu nombre de usuario y tu contraseña, esta última solo como un hash que no permite leerla.',
-      'Lo que registras: entrenamientos, sueño, rachas, alimentos (con su foto opcional), comidas, peso y tu perfil corporal (estatura, fecha de nacimiento, sexo y nivel de actividad).',
+      'Lo que registras: entrenamientos, sueño, rachas, alimentos (con su foto opcional), comidas, wallets con sus ingresos y gastos, peso y tu perfil corporal (estatura, fecha de nacimiento, sexo y nivel de actividad).',
       'Parte de eso es información sobre tu salud y tu cuerpo, así que registra solo lo que te sientas cómodo guardando. KnowMyHabits no pide correo, teléfono ni nombre real.',
     ],
   },
