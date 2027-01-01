@@ -3,6 +3,8 @@ import { parseImageBody } from "./images.ts";
 import { NUTRIENT_KEYS } from "./nutrients.ts";
 import type { NutrientValues } from "./nutrients.ts";
 import type { ImageUpload } from "./images.ts";
+import { parseTagInput, parseTransactionInput, parseWalletInput } from "./walletValidators.ts";
+import type { TagInput, TransactionInput, WalletInput } from "./walletValidators.ts";
 import {
   assertGoalAllowed,
   parseBodyGoalInput,
@@ -16,7 +18,8 @@ import {
 } from "./validators.ts";
 import type { BodyProfileInput, FoodInput, SleepLogInput, StreakInput, WeightLogInput, WorkoutInput } from "./validators.ts";
 
-export const FORMAT_VERSION = 1;
+// 2 agregó las wallets, 3 la tabla de etiquetas y 4 varias etiquetas por gasto: una instalación anterior rechaza el archivo en vez de perder datos
+export const FORMAT_VERSION = 4;
 const MAX_ROWS = 50_000;
 
 // old_id es el id que traía el archivo: solo sirve para reconectar las filas entre sí
@@ -34,6 +37,10 @@ export type ImportData = {
   weight_logs: WeightLogInput[];
   meal_presets: { old_id: number; name: string }[];
   meal_preset_items: { preset_id: number; food_id: number; servings: number }[];
+  // null = archivo de la versión 1, que no sabe de wallets: las actuales se conservan
+  wallets: (WalletInput & { old_id: number })[] | null;
+  transactions: (TransactionInput & { wallet_id: number })[];
+  tags: (TagInput & { old_id: number })[];
 };
 
 type Row = Record<string, unknown>;
@@ -111,13 +118,43 @@ function parseBodyProfile(value: unknown): NonNullable<ImportData["body_profile"
   }
 }
 
+// La versión 2 traía la etiqueta como texto en cada gasto: se convierte al formato con tabla
+function upgradeTags(file: Row): Row {
+  const names = new Map<string, number>();
+  const tags: Row[] = [];
+  const transactions = parseList(file, "transactions", (row) => {
+    const name = typeof row.tag === "string" ? row.tag.trim() : "";
+    if (name === "" || row.kind !== "expense") return { ...row, tag_id: null };
+    const key = name.toLowerCase();
+    if (!names.has(key)) {
+      names.set(key, tags.length + 1);
+      tags.push({ id_tag: tags.length + 1, name, color: "#e69f00" });
+    }
+    return { ...row, tag_id: names.get(key) };
+  });
+  return { ...file, tags, transactions };
+}
+
+// La versión 3 traía una sola etiqueta por gasto (tag_id)
+function upgradeSingleTag(file: Row): Row {
+  const transactions = parseList(file, "transactions", (row) => ({ ...row, tag_ids: (row.tag_id ?? null) === null ? [] : [row.tag_id] }));
+  return { ...file, transactions };
+}
+
+function upgrade(file: Row, version: unknown): Row {
+  if (version === 2) return upgradeSingleTag(upgradeTags(file));
+  return version === 3 ? upgradeSingleTag(file) : file;
+}
+
 // Del archivo solo se toman datos de hábitos: el usuario, el rol y la contraseña nunca se leen
 export function parseImportData(value: unknown): ImportData {
-  const file = toObject(value, "el contenido");
+  const content = toObject(value, "el contenido");
   // Los archivos exportados antes de tener versión usan el formato 1
-  if (file.format_version !== undefined && file.format_version !== FORMAT_VERSION) {
+  const version = content.format_version ?? 1;
+  if (version !== 1 && version !== 2 && version !== 3 && version !== FORMAT_VERSION) {
     invalid("es de una versión de KnowMyHabits que esta instalación no reconoce.");
   }
+  const file = upgrade(content, version);
   const bio = (file.user as Row | null | undefined)?.bio;
   const data: ImportData = {
     bio: typeof bio === "string" && bio.length <= 2000 ? bio : null,
@@ -153,6 +190,9 @@ export function parseImportData(value: unknown): ImportData {
       food_id: toId(row.food_id),
       servings: toNumber(row.servings, 0.01, 100),
     })),
+    wallets: version === 1 ? null : parseList(file, "wallets", (row) => ({ ...parseWalletInput(row), old_id: toId(row.id_wallet) })),
+    transactions: version === 1 ? [] : parseList(file, "transactions", (row) => ({ ...parseTransactionInput(row), wallet_id: toId(row.wallet_id) })),
+    tags: version === 1 ? [] : parseList(file, "tags", (row) => ({ ...parseTagInput(row), old_id: toId(row.id_tag) })),
   };
   const foodIds = data.foods.map((food) => food.old_id);
   checkReferences(data.streaks.map((streak) => streak.old_id), data.streak_checkins.map((row) => row.streak_id), "streak_checkins");
@@ -161,5 +201,7 @@ export function parseImportData(value: unknown): ImportData {
   checkReferences(foodIds, data.meal_entries.flatMap((row) => (row.food_id === null ? [] : [row.food_id])), "meal_entries");
   checkReferences(data.meal_presets.map((preset) => preset.old_id), data.meal_preset_items.map((row) => row.preset_id), "meal_preset_items");
   checkReferences(foodIds, data.meal_preset_items.map((row) => row.food_id), "meal_preset_items");
+  checkReferences((data.wallets ?? []).map((wallet) => wallet.old_id), data.transactions.map((row) => row.wallet_id), "transactions");
+  checkReferences(data.tags.map((tag) => tag.old_id), data.transactions.flatMap((row) => row.tag_ids), "tags");
   return data;
 }

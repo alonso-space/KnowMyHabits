@@ -38,6 +38,7 @@ export default defineConfig(({ command, mode }) => {
         '/workouts': apiProxy,
         '/sleep': apiProxy,
         '/streaks': apiProxy,
+        '/wallets': apiProxy,
         '/foods': apiProxy,
         '/meals': apiProxy,
         '/body': apiProxy,

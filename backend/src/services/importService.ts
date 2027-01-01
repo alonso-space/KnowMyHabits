@@ -3,7 +3,8 @@ import pool from "../database/pool.ts";
 import { HttpError } from "../utils/httpError.ts";
 import type { ImportData } from "../utils/importData.ts";
 
-// Borrar estas tablas arrastra por CASCADE los check-ins, fotos, entradas e ítems
+// Borrar estas tablas arrastra por CASCADE los check-ins, fotos, entradas e ítems.
+// wallets va aparte: solo se borra si el archivo las trae
 const USER_TABLES = ["workouts", "sleep_logs", "streaks", "meals", "meal_presets", "foods", "body_profiles", "weight_logs"];
 
 // Inserta una fila; los nombres de tabla y columnas son fijos del código y los valores van parametrizados
@@ -23,6 +24,8 @@ async function insertAll(client: PoolClient, user_id: number, data: ImportData):
   const foodIds = new Map<number, number>();
   const mealIds = new Map<number, number>();
   const presetIds = new Map<number, number>();
+  const walletIds = new Map<number, number>();
+  const tagIds = new Map<number, number>();
   await client.query("UPDATE users SET bio = $2 WHERE id_user = $1", [user_id, data.bio]);
   for (const row of data.workouts) await insert(client, "workouts", { user_id, ...row });
   for (const row of data.sleep_logs) await insert(client, "sleep_logs", { user_id, ...row });
@@ -41,6 +44,12 @@ async function insertAll(client: PoolClient, user_id: number, data: ImportData):
   for (const row of data.meal_preset_items) {
     await insert(client, "meal_preset_items", { ...row, preset_id: presetIds.get(row.preset_id), food_id: foodIds.get(row.food_id) });
   }
+  for (const { old_id, ...row } of data.wallets ?? []) walletIds.set(old_id, await insert(client, "wallets", { user_id, ...row }, "id_wallet"));
+  for (const { old_id, ...row } of data.tags) tagIds.set(old_id, await insert(client, "tags", { user_id, ...row }, "id_tag"));
+  for (const { tag_ids, ...row } of data.transactions) {
+    const transaction_id = await insert(client, "transactions", { ...row, wallet_id: walletIds.get(row.wallet_id) }, "id_transaction");
+    for (const tag_id of tag_ids) await insert(client, "transaction_tags", { transaction_id, tag_id: tagIds.get(tag_id) });
+  }
 }
 
 // Reemplaza todos los datos del usuario en una transacción: si algo falla, queda como estaba
@@ -49,6 +58,9 @@ async function replaceData(user_id: number, data: ImportData): Promise<void> {
   try {
     await client.query("BEGIN");
     for (const table of USER_TABLES) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [user_id]);
+    if (data.wallets !== null) {
+      for (const table of ["wallets", "tags"]) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [user_id]);
+    }
     await insertAll(client, user_id, data);
     await client.query("COMMIT");
   } catch (error) {

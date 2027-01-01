@@ -99,7 +99,7 @@ function ImportSection() {
   return (
     <section className="panel space-y-4">
       <h3 className="text-lg font-semibold">Importar datos</h3>
-      <p className="max-w-prose text-sm">Carga un archivo descargado desde KnowMyHabits. <strong>Reemplaza todo lo que tienes registrado en esta cuenta</strong> y no se puede deshacer: descarga antes una copia de lo actual.</p>
+      <p className="max-w-prose text-sm">Carga un archivo descargado desde KnowMyHabits. <strong>Reemplaza todo lo que tienes registrado en esta cuenta</strong> y no se puede deshacer: descarga antes una copia de lo actual. Si el archivo es anterior a la sección Gastos, tus wallets se conservan.</p>
       <form onSubmit={importData} className="space-y-3">
         <label className="field-label">Archivo<input type="file" accept=".json,application/json" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <label className="field-label">Tu contraseña para confirmar<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>

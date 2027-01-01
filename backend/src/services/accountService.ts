@@ -39,6 +39,12 @@ const SQL = {
   mealPresetItems: `SELECT i.preset_id, i.food_id, i.servings::float8 AS servings
                     FROM meal_preset_items i JOIN meal_presets p ON p.id_meal_preset = i.preset_id
                     WHERE p.user_id = $1 ORDER BY i.preset_id, i.id_meal_preset_item`,
+  wallets: `SELECT id_wallet, name, currency FROM wallets WHERE user_id = $1 ORDER BY id_wallet`,
+  tags: `SELECT id_tag, name, color FROM tags WHERE user_id = $1 ORDER BY id_tag`,
+  transactions: `SELECT t.wallet_id, t.kind, t.amount::float8 AS amount, t.transaction_date, t.description,
+                        ARRAY(SELECT tag_id FROM transaction_tags x WHERE x.transaction_id = t.id_transaction ORDER BY tag_id) AS tag_ids
+                 FROM transactions t JOIN wallets w ON w.id_wallet = t.wallet_id
+                 WHERE w.user_id = $1 ORDER BY t.wallet_id, t.transaction_date, t.id_transaction`,
 } as const;
 
 async function rows(sql: string, id_user: number): Promise<unknown[]> {
@@ -49,7 +55,7 @@ async function rows(sql: string, id_user: number): Promise<unknown[]> {
 // Todo lo que la app guarda de la cuenta, sin el hash de la contraseña. Las tablas se relacionan
 // por los mismos ids que usa la API (por ejemplo meal_entries.food_id apunta a foods.id_food)
 async function exportData(id_user: number): Promise<Record<string, unknown>> {
-  const [user, workouts, sleepLogs, streaks, streakCheckins, foods, foodImages, meals, mealEntries, bodyProfile, weightLogs, mealPresets, mealPresetItems] =
+  const [user, workouts, sleepLogs, streaks, streakCheckins, foods, foodImages, meals, mealEntries, bodyProfile, weightLogs, mealPresets, mealPresetItems, wallets, transactions, tags] =
     await Promise.all([
       rows(SQL.user, id_user),
       rows(SQL.workouts, id_user),
@@ -64,6 +70,9 @@ async function exportData(id_user: number): Promise<Record<string, unknown>> {
       rows(SQL.weightLogs, id_user),
       rows(SQL.mealPresets, id_user),
       rows(SQL.mealPresetItems, id_user),
+      rows(SQL.wallets, id_user),
+      rows(SQL.transactions, id_user),
+      rows(SQL.tags, id_user),
     ]);
   return {
     format_version: FORMAT_VERSION,
@@ -81,6 +90,9 @@ async function exportData(id_user: number): Promise<Record<string, unknown>> {
     weight_logs: weightLogs,
     meal_presets: mealPresets,
     meal_preset_items: mealPresetItems,
+    wallets,
+    transactions,
+    tags,
   };
 }
 

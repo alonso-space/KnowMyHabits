@@ -324,3 +324,66 @@ CREATE TABLE IF NOT EXISTS meal_preset_items (
 );
 
 CREATE INDEX IF NOT EXISTS meal_preset_items_preset_idx ON meal_preset_items (preset_id);
+
+-- Montos como enteros en la unidad mínima (pesos, centavos): con decimales flotantes los saldos se descuadran
+CREATE TABLE IF NOT EXISTS wallets (
+    id_wallet INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (id_user) ON DELETE CASCADE,
+    name VARCHAR(60) NOT NULL,
+    currency VARCHAR(3) NOT NULL CHECK (currency IN ('CLP', 'USD', 'EUR')),
+    UNIQUE (user_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+    id_transaction INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    wallet_id INTEGER NOT NULL REFERENCES wallets (id_wallet) ON DELETE CASCADE,
+    kind VARCHAR(7) NOT NULL CHECK (kind IN ('income', 'expense')),
+    amount BIGINT NOT NULL CHECK (amount BETWEEN 1 AND 1000000000000),
+    transaction_date DATE NOT NULL,
+    description VARCHAR(100) NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS transactions_wallet_date_idx ON transactions (wallet_id, transaction_date);
+
+CREATE TABLE IF NOT EXISTS tags (
+    id_tag INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (id_user) ON DELETE CASCADE,
+    name CITEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 30),
+    color VARCHAR(7) NOT NULL DEFAULT '#e69f00' CHECK (color ~ '^#[0-9a-f]{6}$'),
+    UNIQUE (user_id, name)
+);
+
+-- Un gasto puede tener varias etiquetas. Borrar una etiqueta o un gasto solo borra el vínculo
+CREATE TABLE IF NOT EXISTS transaction_tags (
+    transaction_id INTEGER NOT NULL REFERENCES transactions (id_transaction) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags (id_tag) ON DELETE CASCADE,
+    PRIMARY KEY (transaction_id, tag_id)
+);
+
+CREATE INDEX IF NOT EXISTS transaction_tags_tag_idx ON transaction_tags (tag_id);
+
+-- Migraciones desde las versiones con una sola etiqueta: primero como texto (tag) y luego como tag_id
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'transactions' AND column_name = 'tag') THEN
+        INSERT INTO tags (user_id, name)
+        SELECT DISTINCT ON (w.user_id, t.tag) w.user_id, t.tag
+        FROM transactions t JOIN wallets w ON w.id_wallet = t.wallet_id
+        WHERE t.tag <> ''
+        ON CONFLICT (user_id, name) DO NOTHING;
+        INSERT INTO transaction_tags (transaction_id, tag_id)
+        SELECT t.id_transaction, g.id_tag
+        FROM transactions t JOIN wallets w ON w.id_wallet = t.wallet_id
+        JOIN tags g ON g.user_id = w.user_id AND g.name = t.tag
+        ON CONFLICT DO NOTHING;
+        ALTER TABLE transactions DROP COLUMN tag CASCADE;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'transactions' AND column_name = 'tag_id') THEN
+        INSERT INTO transaction_tags (transaction_id, tag_id)
+        SELECT id_transaction, tag_id FROM transactions WHERE tag_id IS NOT NULL
+        ON CONFLICT DO NOTHING;
+        ALTER TABLE transactions DROP COLUMN tag_id CASCADE;
+    END IF;
+END $$;
